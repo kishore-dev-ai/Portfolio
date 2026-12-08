@@ -1,0 +1,7 @@
+node_modules/
+.next/
+.tools/
+.node-setup/
+*.tsbuildinfo
+.DS_Store
+.instabox/
