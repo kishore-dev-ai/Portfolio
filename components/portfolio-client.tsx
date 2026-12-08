@@ -31,7 +31,7 @@ const projects: Project[] = [
   { title: "ETL Automation Framework", category: "DATA", image: "/images/data-platform.jpg", summary: "Reusable automation patterns for dependable ingestion, scheduled jobs and production monitoring across data pipelines.", impact: "Less manual intervention and more resilient operations.", stack: ["Azure Data Factory", "Talend", "Spark", "SQL"], accent: "cyan" },
   { title: "Marketing Analytics Solutions", category: "DATA", image: "/images/data-platform.jpg", summary: "Analytics-ready datasets and reporting foundations that help business teams explore performance and customer trends.", impact: "A clearer path from operational data to decisions.", stack: ["SQL", "Power BI", "Data Modeling"], accent: "violet" },
   { title: "Azure Data Factory Pipelines", category: "DATA", image: "/images/data-platform.jpg", summary: "Orchestrated ADF and Databricks workflows with dependency management, retries and automated failure recovery.", impact: "More predictable scheduled data delivery.", stack: ["ADF", "Databricks Jobs", "Azure SQL"], accent: "blue" },
-  { title: "Customer Volume Analytics", category: "DATA", image: "/images/data-platform.jpg", summary: "A cloud analytics platform for customer growth, churn, revenue and shipment trends, built around curated data marts.", impact: "Standardized reporting and analytics-ready datasets.", stack: ["PySpark", "Spark SQL", "Delta Lake", "Azure SQL"], accent: "cyan" }
+  { title: "Customer sentiment Analytics", category: "DATA", image: "/images/data-platform.jpg", summary: "A cloud analytics platform for customer growth, churn, revenue and shipment trends, built around curated data marts.", impact: "Standardized reporting and analytics-ready datasets.", stack: ["PySpark", "Spark SQL", "Delta Lake", "Azure SQL"], accent: "cyan" }
 ];
 
 const skillNodes = [
@@ -50,9 +50,9 @@ const skillNodes = [
 ];
 
 const skillEdges = [
-  ["databricks", "pyspark"], ["databricks", "delta"], ["pyspark", "adf"], ["pyspark", "stardog"], ["adf", "sql"],
+  ["databricks", "pyspark"], ["databricks", "delta"], ["pyspark", "adf"], ["pyspark", "stardog"], ["adf", "sql"],["pyspark", "delta"],
   ["sql", "python"], ["python", "powerbi"], ["powerbi", "devops"], ["stardog", "graphs"], ["graphs", "langgraph"],
-  ["langgraph", "agents"], ["agents", "pyspark"], ["databricks", "stardog"], ["sql", "stardog"], ["delta", "agents"]
+  ["langgraph", "agents"], ["agents", "pyspark"], ["databricks", "stardog"], ["sql", "stardog"], ["delta", "agents"], ["powerbi", "databricks"]
 ];
 
 const roles = [
@@ -87,7 +87,7 @@ const metrics = [
   { value: 50, suffix: "+", label: "Data solutions", detail: "Enterprise delivery" },
   { value: 20, suffix: "+", label: "Automation initiatives", detail: "Pipelines & operations" },
   { value: 40, suffix: "%", label: "Faster Spark execution", detail: "Reported workload improvement" },
-  { value: 110, suffix: "k", label: "Annual savings", detail: "€110k reported Talend → Spark" }
+  { value: 110, suffix: "k", label: "Annual savings on migration", detail: "€110k reported Talend → Spark" }
 ];
 
 function MetricCard({ item, index }: { item: (typeof metrics)[number]; index: number }) {
