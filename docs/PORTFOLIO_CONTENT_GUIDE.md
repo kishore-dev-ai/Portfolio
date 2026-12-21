@@ -159,7 +159,7 @@ For external profiles, update both the `href` and the visible label. The current
 
 ## Replace images and the résumé
 
-Images are in `public/images/`. Current files include `ai-agents.jpg`, `data-platform.jpg`, `hero-orbit-optimized.webp`, `hero-orbit.jpg`, and `knowledge-graph.jpg`. Replace an image by copying the new asset into this folder and updating its source path in `components/portfolio-client.tsx`. The hero uses `/images/hero-orbit-optimized.webp`; About cards use `/images/data-platform.jpg` and `/images/knowledge-graph.jpg`; project data uses an image path on each record.
+Images are in `public/images/`. Current files include `ai-agents.jpg`, `data-platform.jpg`, `hero-orbit-optimized.webp`, and `knowledge-graph.jpg` (the full-size hero original is kept in `assets/originals/` so it is not shipped with the site). Replace an image by copying the new asset into this folder and updating its source path in `components/portfolio-client.tsx`. The hero uses `/images/hero-orbit-optimized.webp`; About cards use `/images/data-platform.jpg` and `/images/knowledge-graph.jpg`; project data uses an image path on each record.
 
 Example:
 

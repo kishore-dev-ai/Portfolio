@@ -5,8 +5,7 @@
   "scripts": {
     "dev": "node scripts/run-next.cjs dev --webpack --hostname 127.0.0.1",
     "build": "node scripts/run-next.cjs build --webpack",
-    "start": "node scripts/run-next.cjs start --hostname 127.0.0.1",
-    "start:instabox": "node scripts/run-next.cjs start --hostname 0.0.0.0 --port 1030",
+    "preview": "npx --yes serve out",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

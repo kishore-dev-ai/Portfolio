@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { asset } from "@/lib/asset";
 import { AnimatePresence, animate, domAnimation, LazyMotion, m, useInView, useReducedMotion } from "framer-motion";
 import {
   Activity, ArrowDownRight, ArrowRight, ArrowUpRight, Award, Bot, BriefcaseBusiness,
@@ -22,16 +23,16 @@ type Project = {
 type Note = { tag: string; title: string; excerpt: string; body: string };
 
 const projects: Project[] = [
-  { title: "Story Reviewer Agent", category: "AI", image: "/images/ai-agents.jpg", summary: "An agentic review workflow that helps teams surface ambiguity and strengthen acceptance criteria before work starts.", impact: "More consistent story quality; less repetitive review.", stack: ["LangGraph", "Python", "AI Agents"], accent: "cyan" },
-  { title: "QE Agent", category: "AI", image: "/images/ai-agents.jpg", summary: "A focused quality-engineering assistant for navigating test context and repeatable verification tasks.", impact: "Faster access to test context and reusable checks.", stack: ["AI Agents", "Python", "Quality Engineering"], accent: "violet" },
-  { title: "Synthetic Test Data Generator", category: "AI", image: "/images/data-platform.jpg", summary: "A data-generation workflow designed to create useful test scenarios while avoiding dependence on production records.", impact: "Safer, more repeatable test-data preparation.", stack: ["Python", "Synthetic Data", "Data Quality"], accent: "blue" },
-  { title: "Data Reconciliation Agent", category: "AI", image: "/images/ai-agents.jpg", summary: "An agent-assisted approach to comparing data across systems and surfacing mismatches for follow-up.", impact: "Clearer exception review across data handoffs.", stack: ["AI Agents", "SQL", "Reconciliation"], accent: "cyan" },
-  { title: "Stardog Knowledge Graphs", category: "GRAPH", image: "/images/knowledge-graph.jpg", summary: "Knowledge-graph solutions that connect enterprise entities and give teams a relationship-aware view of their data.", impact: "More connected context for analytics and AI use cases.", stack: ["Stardog", "SPARQL", "Knowledge Graphs"], accent: "violet" },
-  { title: "Databricks Data Platform", category: "DATA", image: "/images/data-platform.jpg", summary: "Cloud-native data engineering across Databricks, Spark, Delta Lake and Azure storage, from ingestion to curated data products.", impact: "Reliable, analytics-ready data at enterprise scale.", stack: ["Databricks", "PySpark", "Delta Lake", "ADLS Gen2"], accent: "blue" },
-  { title: "ETL Automation Framework", category: "DATA", image: "/images/data-platform.jpg", summary: "Reusable automation patterns for dependable ingestion, scheduled jobs and production monitoring across data pipelines.", impact: "Less manual intervention and more resilient operations.", stack: ["Azure Data Factory", "Talend", "Spark", "SQL"], accent: "cyan" },
-  { title: "Marketing Analytics Solutions", category: "DATA", image: "/images/data-platform.jpg", summary: "Analytics-ready datasets and reporting foundations that help business teams explore performance and customer trends.", impact: "A clearer path from operational data to decisions.", stack: ["SQL", "Power BI", "Data Modeling"], accent: "violet" },
-  { title: "Azure Data Factory Pipelines", category: "DATA", image: "/images/data-platform.jpg", summary: "Orchestrated ADF and Databricks workflows with dependency management, retries and automated failure recovery.", impact: "More predictable scheduled data delivery.", stack: ["ADF", "Databricks Jobs", "Azure SQL"], accent: "blue" },
-  { title: "Customer sentiment Analytics", category: "DATA", image: "/images/data-platform.jpg", summary: "A cloud analytics platform for customer growth, churn, revenue and shipment trends, built around curated data marts.", impact: "Standardized reporting and analytics-ready datasets.", stack: ["PySpark", "Spark SQL", "Delta Lake", "Azure SQL"], accent: "cyan" }
+  { title: "Story Reviewer Agent", category: "AI", image: asset("/images/ai-agents.jpg"), summary: "An agentic review workflow that helps teams surface ambiguity and strengthen acceptance criteria before work starts.", impact: "More consistent story quality; less repetitive review.", stack: ["LangGraph", "Python", "AI Agents"], accent: "cyan" },
+  { title: "QE Agent", category: "AI", image: asset("/images/ai-agents.jpg"), summary: "A focused quality-engineering assistant for navigating test context and repeatable verification tasks.", impact: "Faster access to test context and reusable checks.", stack: ["AI Agents", "Python", "Quality Engineering"], accent: "violet" },
+  { title: "Synthetic Test Data Generator", category: "AI", image: asset("/images/data-platform.jpg"), summary: "A data-generation workflow designed to create useful test scenarios while avoiding dependence on production records.", impact: "Safer, more repeatable test-data preparation.", stack: ["Python", "Synthetic Data", "Data Quality"], accent: "blue" },
+  { title: "Data Reconciliation Agent", category: "AI", image: asset("/images/ai-agents.jpg"), summary: "An agent-assisted approach to comparing data across systems and surfacing mismatches for follow-up.", impact: "Clearer exception review across data handoffs.", stack: ["AI Agents", "SQL", "Reconciliation"], accent: "cyan" },
+  { title: "Stardog Knowledge Graphs", category: "GRAPH", image: asset("/images/knowledge-graph.jpg"), summary: "Knowledge-graph solutions that connect enterprise entities and give teams a relationship-aware view of their data.", impact: "More connected context for analytics and AI use cases.", stack: ["Stardog", "SPARQL", "Knowledge Graphs"], accent: "violet" },
+  { title: "Databricks Data Platform", category: "DATA", image: asset("/images/data-platform.jpg"), summary: "Cloud-native data engineering across Databricks, Spark, Delta Lake and Azure storage, from ingestion to curated data products.", impact: "Reliable, analytics-ready data at enterprise scale.", stack: ["Databricks", "PySpark", "Delta Lake", "ADLS Gen2"], accent: "blue" },
+  { title: "ETL Automation Framework", category: "DATA", image: asset("/images/data-platform.jpg"), summary: "Reusable automation patterns for dependable ingestion, scheduled jobs and production monitoring across data pipelines.", impact: "Less manual intervention and more resilient operations.", stack: ["Azure Data Factory", "Talend", "Spark", "SQL"], accent: "cyan" },
+  { title: "Marketing Analytics Solutions", category: "DATA", image: asset("/images/data-platform.jpg"), summary: "Analytics-ready datasets and reporting foundations that help business teams explore performance and customer trends.", impact: "A clearer path from operational data to decisions.", stack: ["SQL", "Power BI", "Data Modeling"], accent: "violet" },
+  { title: "Azure Data Factory Pipelines", category: "DATA", image: asset("/images/data-platform.jpg"), summary: "Orchestrated ADF and Databricks workflows with dependency management, retries and automated failure recovery.", impact: "More predictable scheduled data delivery.", stack: ["ADF", "Databricks Jobs", "Azure SQL"], accent: "blue" },
+  { title: "Customer sentiment Analytics", category: "DATA", image: asset("/images/data-platform.jpg"), summary: "A cloud analytics platform for customer growth, churn, revenue and shipment trends, built around curated data marts.", impact: "Standardized reporting and analytics-ready datasets.", stack: ["PySpark", "Spark SQL", "Delta Lake", "Azure SQL"], accent: "cyan" }
 ];
 
 const skillNodes = [
@@ -225,7 +226,7 @@ export default function PortfolioClient() {
           <p className="hero-lede">Building intelligent data platforms, AI agents, and next-generation business solutions.</p>
           <div className="hero-actions">
             <a href="#projects" className="button-primary">Explore selected work <ArrowDownRight size={17}/></a>
-            <a href="/resume.pdf" download="Krishore-Kumar-Vasudevan-Resume.pdf" className="button-secondary"><Download size={16}/> Download résumé</a>
+            <a href={asset("/resume.pdf")} download="Krishore-Kumar-Vasudevan-Resume.pdf" className="button-secondary"><Download size={16}/> Download résumé</a>
           </div>
           <div className="hero-meta"><span><MapPin size={14}/> Chennai, India</span><span className="meta-dot"/><span>9+ years building data systems</span></div>
         </div>
@@ -233,7 +234,7 @@ export default function PortfolioClient() {
           <div className="hero-ring hero-ring-one"/><div className="hero-ring hero-ring-two"/><div className="hero-spark hero-spark-one"/><div className="hero-spark hero-spark-two"/>
           <div className="profile-panel glass">
             <div className="profile-panel-top"><span className="tiny-label"><i/> SYSTEMS PROFILE</span><span className="profile-index">KV — 001</span></div>
-            <div className="profile-art"><Image src="/images/hero-orbit-optimized.webp" alt="Abstract glass orbit with a luminous cyan core" fill priority fetchPriority="high" sizes="(max-width: 720px) 90vw, 520px"/><div className="profile-art-shade"/><div className="profile-monogram">K<span>V</span><i>.</i></div><div className="profile-chip"><span className="chip-signal"/> BUILDING IN PROGRESS</div></div>
+            <div className="profile-art"><Image src={asset("/images/hero-orbit-optimized.webp")} alt="Abstract glass orbit with a luminous cyan core" fill priority fetchPriority="high" sizes="(max-width: 720px) 90vw, 520px"/><div className="profile-art-shade"/><div className="profile-monogram">K<span>V</span><i>.</i></div><div className="profile-chip"><span className="chip-signal"/> BUILDING IN PROGRESS</div></div>
             <div className="profile-panel-bottom"><div><span className="profile-caption">FOCUS</span><strong>Data platforms · AI systems</strong></div><div className="profile-arrow"><ArrowUpRight size={18}/></div></div>
           </div>
           <div className="orbit-tag orbit-tag-one"><Database size={13}/> DATA SYSTEMS</div><div className="orbit-tag orbit-tag-two"><Sparkles size={13}/> APPLIED AI</div>
@@ -259,11 +260,11 @@ export default function PortfolioClient() {
             <div className="card-grid-dots" aria-hidden="true"/>
           </article>
           <article className="bento-card image-card glass">
-            <Image src="/images/data-platform.jpg" alt="Abstract luminous data streams moving through a glass platform" fill sizes="(max-width: 760px) 100vw, 50vw"/>
+            <Image src={asset("/images/data-platform.jpg")} alt="Abstract luminous data streams moving through a glass platform" fill sizes="(max-width: 760px) 100vw, 50vw"/>
             <div className="image-overlay"/><div className="image-card-content"><span className="eyebrow">DATA ENGINEERING / 002</span><h3>Reliable data.<br/>Ready for decisions.</h3><div className="tag-row"><span>AZURE</span><span>DATABRICKS</span><span>SPARK</span></div></div>
           </article>
           <article className="bento-card graph-card glass">
-            <Image src="/images/knowledge-graph.jpg" alt="Connected cyan and violet nodes in a dark knowledge graph" fill sizes="(max-width: 760px) 100vw, 50vw"/>
+            <Image src={asset("/images/knowledge-graph.jpg")} alt="Connected cyan and violet nodes in a dark knowledge graph" fill sizes="(max-width: 760px) 100vw, 50vw"/>
             <div className="image-overlay graph-overlay"/><div className="graph-watermark"><Network size={18}/><span>ENTITY → RELATIONSHIP → CONTEXT</span></div><div className="graph-card-copy"><span className="eyebrow">KNOWLEDGE SYSTEMS / 003</span><h3>Make relationships<br/><span>queryable.</span></h3><p>Knowledge graphs add connected context to data and AI workflows.</p></div>
           </article>
           <article className="bento-card recognition-card glass">
@@ -273,7 +274,7 @@ export default function PortfolioClient() {
             <div className="card-topline"><span className="eyebrow">PLATFORM DNA / 005</span><Layers3 size={16}/></div><h3>Built across<br/>the full stack.</h3><div className="stack-rail"><span className="stack-dot"/><div><b>01 / INGEST</b><p>ADF · Talend · ETL / ELT</p></div></div><div className="stack-rail"><span className="stack-dot violet-dot"/><div><b>02 / TRANSFORM</b><p>Databricks · Spark · Delta</p></div></div><div className="stack-rail"><span className="stack-dot blue-dot"/><div><b>03 / ACTIVATE</b><p>SQL · Power BI · AI agents</p></div></div>
           </article>
           <article className="bento-card credentials-card glass">
-            <div className="card-topline"><span className="eyebrow">CERTIFICATIONS / 006</span><Code2 size={16}/></div><div className="credential-number">—</div><h3>Credential list<br/><span>not provided.</span></h3><p>The supplied résumé does not name certifications. Add verified credentials here when ready.</p><a href="/resume.pdf" download className="text-link">Review résumé <ArrowRight size={15}/></a>
+            <div className="card-topline"><span className="eyebrow">CERTIFICATIONS / 006</span><Code2 size={16}/></div><div className="credential-number">—</div><h3>Credential list<br/><span>not provided.</span></h3><p>The supplied résumé does not name certifications. Add verified credentials here when ready.</p><a href={asset("/resume.pdf")} download className="text-link">Review résumé <ArrowRight size={15}/></a>
           </article>
         </div>
       </section>
@@ -315,7 +316,7 @@ export default function PortfolioClient() {
 
       <section id="contact" className="contact page-width section-block">
         <div className="contact-card glass"><div className="contact-ambient"/><div className="contact-main"><span className="eyebrow"><i/> THE NEXT SYSTEM STARTS WITH A CONVERSATION</span><h2>Let’s build what<br/><span>comes next.</span></h2><p>For data platforms, AI engineering, or knowledge-graph opportunities, get in touch.</p><a className="button-primary contact-cta" href="mailto:vkrishorekumar@gmail.com">Start a conversation <ArrowUpRight size={17}/></a></div>
-          <div className="contact-links"><a className="contact-link" href="mailto:vkrishorekumar@gmail.com"><span className="contact-icon"><Mail size={17}/></span><span><small>EMAIL</small><b>vkrishorekumar@gmail.com</b></span><ArrowUpRight size={16}/></a><a className="contact-link" href="https://www.linkedin.com/in/vkrishorekumar/" target="_blank" rel="noreferrer"><span className="contact-icon"><Linkedin size={17}/></span><span><small>LINKEDIN</small><b>Connect with Krishore</b></span><ArrowUpRight size={16}/></a><a className="contact-link" href="https://github.com/search?q=krishorekumar&type=users" target="_blank" rel="noreferrer"><span className="contact-icon"><Github size={17}/></span><span><small>GITHUB</small><b>Search public profiles</b></span><ArrowUpRight size={16}/></a><a className="contact-link" href="/resume.pdf" download="Krishore-Kumar-Vasudevan-Resume.pdf"><span className="contact-icon"><Download size={17}/></span><span><small>RÉSUMÉ</small><b>Download the full profile</b></span><ArrowUpRight size={16}/></a></div>
+          <div className="contact-links"><a className="contact-link" href="mailto:vkrishorekumar@gmail.com"><span className="contact-icon"><Mail size={17}/></span><span><small>EMAIL</small><b>vkrishorekumar@gmail.com</b></span><ArrowUpRight size={16}/></a><a className="contact-link" href="https://www.linkedin.com/in/vkrishorekumar/" target="_blank" rel="noreferrer"><span className="contact-icon"><Linkedin size={17}/></span><span><small>LINKEDIN</small><b>Connect with Krishore</b></span><ArrowUpRight size={16}/></a><a className="contact-link" href="https://github.com/search?q=krishorekumar&type=users" target="_blank" rel="noreferrer"><span className="contact-icon"><Github size={17}/></span><span><small>GITHUB</small><b>Search public profiles</b></span><ArrowUpRight size={16}/></a><a className="contact-link" href={asset("/resume.pdf")} download="Krishore-Kumar-Vasudevan-Resume.pdf"><span className="contact-icon"><Download size={17}/></span><span><small>RÉSUMÉ</small><b>Download the full profile</b></span><ArrowUpRight size={16}/></a></div>
           <div className="contact-coordinate"><MapPin size={13}/> CHENNAI, INDIA <span/> AVAILABLE FOR A GOOD PROBLEM</div>
         </div>
       </section>

@@ -1,36 +1,65 @@
 # Krishore Kumar Vasudevan — Portfolio
 
-A responsive Next.js portfolio for a senior data and AI engineer. The command-center design pairs a near-black glass interface with cyan/violet data motifs, an interactive skills map, project case studies, a curated local assistant, and a light theme.
+A responsive Next.js portfolio for a senior data and AI engineer: a near-black glass interface with cyan/violet data motifs, an interactive skills map, project case studies, a curated local assistant and a light theme.
 
-## Run locally on Windows
+**Live site:** https://kishore-dev-ai.github.io/Portfolio/
 
-The approved portable Node.js runtime is stored in `.tools/` in this Windows checkout and excluded from the source ZIP. If extracting the ZIP elsewhere, use a Node.js v26.14.0 LTS installation on `PATH` or supply a compatible runtime at the path below. From PowerShell at this project root:
+## Project structure
 
-```powershell
-$nodeHome = Join-Path $PWD '.tools\nodejs\v26.14.0\node-v26.14.0-win-x64'
-$env:PATH = "$nodeHome;$env:PATH"
-$env:npm_config_cache = Join-Path $PWD '.node-setup\npm-cache'
-npm install
-npm run dev
+```
+.
+├── app/                     # Next.js App Router
+│   ├── layout.tsx           # <html>, metadata, theme colour
+│   ├── page.tsx             # Home page (renders the client component)
+│   └── globals.css          # All styles (Tailwind v4 + custom CSS)
+├── components/
+│   └── portfolio-client.tsx # Every section + all content (projects, skills, experience)
+├── lib/
+│   └── asset.ts             # Adds the GitHub Pages base path to /public files
+├── public/                  # Shipped as-is
+│   ├── images/
+│   └── resume.pdf
+├── assets/originals/        # Full-size source images (not deployed)
+├── docs/                    # Content and skills-map editing guides
+├── scripts/run-next.cjs     # Next.js launcher (WASM compiler fallback on Windows)
+└── .github/workflows/
+    └── deploy.yml           # Builds and publishes to GitHub Pages
 ```
 
-Open [http://127.0.0.1:3000](http://127.0.0.1:3000). Run `npm run typecheck` for TypeScript validation, `npm run build` for a production build, and `npm start` to serve the build locally.
+## Run locally
 
-### Build note
+Requires Node.js 20 or newer.
 
-In this device session, Next.js returned `EPERM` while creating directories in its `.next` build output, including after a clean retry. TypeScript validation passes, and the dev server reports ready, but the production build and local HTTP response could not be verified here. The launcher does not change Windows permissions; retry `npm run build` on the target machine.
+```bash
+npm install
+npm run dev        # http://127.0.0.1:3000
+npm run typecheck  # TypeScript check
+npm run build      # static export to ./out
+npm run preview    # serve ./out locally
+```
 
-### Windows compiler fallback
+## Deploy to GitHub Pages
 
-This computer's Windows application-control policy blocks the native Next.js SWC addon. `scripts/run-next.cjs` selects the matching project-local WebAssembly compiler before invoking the Webpack bundler. It does not change security settings.
+Deployment is automatic: every push to `main` runs `.github/workflows/deploy.yml`, which builds a static export and publishes it.
 
-The portable runtime is Node.js v26.14.0; its [official release notes](https://nodejs.org/blog/release/v26.14.0) are available at nodejs.org. The Windows x64 archive's SHA-256 was verified as `3a86e25cddbf8d669289f91130c59ba6b0d4a0f4726a5a1d85f26ea50806920c`.
+One-time setup in the repository:
 
-## Portfolio content
+1. **Settings → Pages → Build and deployment → Source:** choose **GitHub Actions**.
+2. Push to `main` (or run the workflow from the **Actions** tab).
 
-Update projects, engineering notes, skills, experience, and profile details in `components/portfolio-client.tsx`. The source résumé is served from `public/resume.pdf`. The assistant answers a curated set of local FAQ prompts; it does not call a remote LLM. No certification names are asserted because none were named in the résumé. Review the GitHub contact destination in the component and replace it with a personal profile URL if desired.
+The site is served from `https://<user>.github.io/<repo>/`, so the workflow sets `NEXT_PUBLIC_BASE_PATH=/<repo>` at build time. When adding an image or file from `public/`, wrap its path in `asset()` so it gets that prefix:
 
+```tsx
+import { asset } from "@/lib/asset";
+<Image src={asset("/images/new-project.jpg")} ... />
+```
 
-## Deploy to InstaBox
+To use a custom domain or a `<user>.github.io` repository (served from the root), set `NEXT_PUBLIC_BASE_PATH` to an empty string in the workflow.
 
-On the Linux VM, run `npm install` and `npm run build`, then start the production server with `npm run start:instabox`. That script binds Next.js to `0.0.0.0:1030`. Publish it with `instabox-port publish 1030 --name "Portfolio"` (or publish port 1030 in the machine's Ports tab). InstaBox ports are public by default, so anyone with the URL can access the portfolio; unpublish the port to remove the URL. If `instabox-port` is unavailable, use the official `instabox port setup <machine>` workflow. See InstaBox's [SSH guide](https://instabox.sh/docs/access/ssh), [public/private ports guide](https://instabox.sh/docs/access/ports), and [background command guide](https://instabox.sh/docs/machines/run-commands).
+## Editing content
+
+Projects, notes, skills, experience and profile details live in `components/portfolio-client.tsx`. See `docs/PORTFOLIO_CONTENT_GUIDE.md` and `docs/SKILLS_MAP_GUIDE.md` for a walkthrough. The assistant answers a curated set of local FAQ prompts; it does not call a remote LLM.
+
+### Windows note
+
+`scripts/run-next.cjs` switches to Next.js's WebAssembly compiler on Windows, for machines where application-control policy blocks the native SWC addon. On Linux and macOS (including GitHub Actions) it uses the native compiler.
