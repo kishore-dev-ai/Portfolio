@@ -1,14 +1,16 @@
 "use client";
 
 import Image from "next/image";
-import { asset } from "@/lib/asset";
 import { AnimatePresence, animate, domAnimation, LazyMotion, m, useInView, useReducedMotion } from "framer-motion";
 import {
-  Activity, ArrowDownRight, ArrowRight, ArrowUpRight, Award, Bot, BriefcaseBusiness,
+  Activity, ArrowDownRight, ArrowRight, ArrowUpRight, Award, BriefcaseBusiness,
   Check, ChevronRight, Code2, Database, Download, Github, Layers3, Linkedin, Mail,
   MapPin, Menu, Moon, Network, Send, Sparkles, Sun, X, Zap
 } from "lucide-react";
-import { FormEvent, CSSProperties, useEffect, useRef, useState } from "react";
+import { FormEvent, CSSProperties, useEffect, useLayoutEffect, useRef, useState } from "react";
+
+type Theme = "dark" | "light";
+const THEME_STORAGE_KEY = "portfolio-theme";
 
 type Project = {
   title: string;
@@ -20,19 +22,28 @@ type Project = {
   accent: string;
 };
 
-type Note = { tag: string; title: string; excerpt: string; body: string };
+type Note = { href: string; tag: string; title: string; excerpt: string };
 
 const projects: Project[] = [
-  { title: "Story Reviewer Agent", category: "AI", image: asset("/images/ai-agents.jpg"), summary: "An agentic review workflow that helps teams surface ambiguity and strengthen acceptance criteria before work starts.", impact: "More consistent story quality; less repetitive review.", stack: ["LangGraph", "Python", "AI Agents"], accent: "cyan" },
-  { title: "QE Agent", category: "AI", image: asset("/images/ai-agents.jpg"), summary: "A focused quality-engineering assistant for navigating test context and repeatable verification tasks.", impact: "Faster access to test context and reusable checks.", stack: ["AI Agents", "Python", "Quality Engineering"], accent: "violet" },
-  { title: "Synthetic Test Data Generator", category: "AI", image: asset("/images/data-platform.jpg"), summary: "A data-generation workflow designed to create useful test scenarios while avoiding dependence on production records.", impact: "Safer, more repeatable test-data preparation.", stack: ["Python", "Synthetic Data", "Data Quality"], accent: "blue" },
-  { title: "Data Reconciliation Agent", category: "AI", image: asset("/images/ai-agents.jpg"), summary: "An agent-assisted approach to comparing data across systems and surfacing mismatches for follow-up.", impact: "Clearer exception review across data handoffs.", stack: ["AI Agents", "SQL", "Reconciliation"], accent: "cyan" },
-  { title: "Stardog Knowledge Graphs", category: "GRAPH", image: asset("/images/knowledge-graph.jpg"), summary: "Knowledge-graph solutions that connect enterprise entities and give teams a relationship-aware view of their data.", impact: "More connected context for analytics and AI use cases.", stack: ["Stardog", "SPARQL", "Knowledge Graphs"], accent: "violet" },
-  { title: "Databricks Data Platform", category: "DATA", image: asset("/images/data-platform.jpg"), summary: "Cloud-native data engineering across Databricks, Spark, Delta Lake and Azure storage, from ingestion to curated data products.", impact: "Reliable, analytics-ready data at enterprise scale.", stack: ["Databricks", "PySpark", "Delta Lake", "ADLS Gen2"], accent: "blue" },
-  { title: "ETL Automation Framework", category: "DATA", image: asset("/images/data-platform.jpg"), summary: "Reusable automation patterns for dependable ingestion, scheduled jobs and production monitoring across data pipelines.", impact: "Less manual intervention and more resilient operations.", stack: ["Azure Data Factory", "Talend", "Spark", "SQL"], accent: "cyan" },
-  { title: "Marketing Analytics Solutions", category: "DATA", image: asset("/images/data-platform.jpg"), summary: "Analytics-ready datasets and reporting foundations that help business teams explore performance and customer trends.", impact: "A clearer path from operational data to decisions.", stack: ["SQL", "Power BI", "Data Modeling"], accent: "violet" },
-  { title: "Azure Data Factory Pipelines", category: "DATA", image: asset("/images/data-platform.jpg"), summary: "Orchestrated ADF and Databricks workflows with dependency management, retries and automated failure recovery.", impact: "More predictable scheduled data delivery.", stack: ["ADF", "Databricks Jobs", "Azure SQL"], accent: "blue" },
-  { title: "Customer sentiment Analytics", category: "DATA", image: asset("/images/data-platform.jpg"), summary: "A cloud analytics platform for customer growth, churn, revenue and shipment trends, built around curated data marts.", impact: "Standardized reporting and analytics-ready datasets.", stack: ["PySpark", "Spark SQL", "Delta Lake", "Azure SQL"], accent: "cyan" }
+  { title: "Story Reviewer Agent", category: "AI", image: "/images/agents.jpg", summary: "This version sounds much stronger because it focuses on: Quality → Estimation → Capacity Planning → Reduced Rework → Predictable Delivery", impact: "Developed an AI-powered Story Review Agent that evaluates user story readiness, validates acceptance criteria, identifies requirement gaps, and generates delivery insights to improve sprint planning, estimation accuracy, and development efficiency.", stack: ["LangGraph", "Python", "AI Agents"], accent: "cyan" },
+  
+  { title: "QE Agent", category: "AI", image: "/images/agents.jpg", summary: "A focused quality-engineering assistant for navigating test context and repeatable verification tasks.", impact: "Faster access to test context and reusable checks.", stack: ["AI Agents", "Python", "Quality Engineering"], accent: "violet" },
+  
+  { title: "Synthetic Test Data Generator", category: "AI", image: "/images/agents.jpg", summary: "Developed an AI-powered Synthetic Data Generator Agent that transforms schemas, ER models, JSON, XML, and CSV definitions into realistic test datasets, enabling secure POCs, faster development cycles, and privacy-compliant data sharing.", impact: "Reduced test data preparation effort by automating the generation of realistic, schema-compliant datasets, enabling faster POCs, secure stakeholder demos, and accelerated validation of data engineering solutions.", stack: ["Python", "AI Agent", "Data Quality"], accent: "blue" },
+  
+  { title: "Data Reconciliation Agent", category: "AI", image: "/images/agents.jpg", summary: "Developed an AI-powered Data Reconciliation Agent that analyzes release impacts across production and pre-production environments, identifies data variances, validates business outcomes, and generates stakeholder-ready reconciliation reports to improve release quality and deployment confidence.", impact: "Reduced release validation effort by automating cross-environment data reconciliation, enabling early detection of data anomalies, improved deployment confidence, and faster stakeholder approval of production releases.", stack: ["AI Agents", "Python", "LLM"], accent: "cyan" },
+  
+  { title: "Stardog Knowledge Graphs", category: "GRAPH", image: "/images/agents.jpg", summary: "Knowledge-graph solutions that connect enterprise entities and give teams a relationship-aware view of their data.", impact: "More connected context for analytics and AI use cases.", stack: ["Stardog", "SPARQL", "Knowledge Graphs"], accent: "violet" },
+  
+  { title: "Databricks Data Platform", category: "DATA", image: "/images/agents.jpg", summary: "Cloud-native data engineering across Databricks, Spark, Delta Lake and Azure storage, from ingestion to curated data products.", impact: "Reliable, analytics-ready data at enterprise scale.", stack: ["Databricks", "PySpark", "Delta Lake", "ADLS Gen2"], accent: "blue" },
+  
+  { title: "ETL Automation Framework", category: "DATA", image: "/images/agents.jpg", summary: "Reusable automation patterns for dependable ingestion, scheduled jobs and production monitoring across data pipelines.", impact: "Less manual intervention and more resilient operations.", stack: ["Azure Data Factory", "Talend", "Spark", "SQL"], accent: "cyan" },
+  
+  { title: "Marketing Analytics Solutions", category: "DATA", image: "/images/agents.jpg", summary: "Analytics-ready datasets and reporting foundations that help business teams explore performance and customer trends.", impact: "A clearer path from operational data to decisions.", stack: ["SQL", "Power BI", "Data Modeling"], accent: "violet" },
+  
+  { title: "Azure Data Factory Pipelines", category: "DATA", image: "/images/agents.jpg", summary: "Orchestrated ADF and Databricks workflows with dependency management, retries and automated failure recovery.", impact: "More predictable scheduled data delivery.", stack: ["ADF", "Databricks Jobs", "Azure SQL"], accent: "blue" },
+  
+  { title: "Customer sentiment Analytics", category: "DATA", image: "/images/agents.jpg", summary: "A cloud analytics platform for customer growth, churn, revenue and shipment trends, built around curated data marts.", impact: "Standardized reporting and analytics-ready datasets.", stack: ["PySpark", "Spark SQL", "Delta Lake", "Azure SQL"], accent: "cyan" }
 ];
 
 const skillNodes = [
@@ -64,9 +75,9 @@ const roles = [
     stack: ["Azure Databricks", "PySpark", "ADF", "Delta Lake", "ADLS Gen2", "Azure SQL"]
   },
   {
-    company: "Société Générale Global Solution Center", role: "Specialist Software Engineer — Big Data", date: "NOV 2019 — SEP 2024", place: "Bengaluru, India", mark: "SG",
+    company: "Societe Generale Global Solution Center", role: "Specialist Software Engineer — Big Data", date: "NOV 2019 — SEP 2024", place: "Bengaluru, India", mark: "SG",
     summary: "Production data engineering across a hybrid big-data ecosystem, from ingestion through enterprise reporting.",
-    wins: ["Processed multi-terabyte datasets and optimized Spark workloads; the résumé reports 40% faster execution, 30% better resource utilization and 15% lower compute cost.", "Delivered Spark/Talend pipelines across Bronze, Silver and Gold data-lake layers.", "Led a Talend-to-Spark Scala proof of concept, eliminating 10 licenses and saving €110k annually.", "Automated static-file ingestion, saving developers six hours per month."],
+    wins: ["Processed multi-terabyte datasets and optimized Spark workloads; the resume reports 40% faster execution, 30% better resource utilization and 15% lower compute cost.", "Delivered Spark/Talend pipelines across Bronze, Silver and Gold data-lake layers.", "Led a Talend-to-Spark Scala proof of concept, eliminating 10 licenses and saving €110k annually.", "Automated static-file ingestion, saving developers six hours per month."],
     stack: ["Apache Spark", "Scala", "Talend", "Hive / HDFS", "Power BI", "T-SQL"]
   },
   {
@@ -77,10 +88,37 @@ const roles = [
   }
 ];
 
+const noteGuideHref = "/html/cloud-cluster-setup-guide.html";
+const noteGuideHref1 = "/html/WIP.html";
+const noteGuideHref2 = "/html/System Design.html";
+const noteGuideHref3 = "/html/AI_roadmap.JPG";
+const noteGuideHref4 = "/html/AI_Concepts.html";
 const notes: Note[] = [
-  { tag: "AI AGENTS · LANGGRAPH", title: "Reliable agents start with reliable context.", excerpt: "Why the quality of enterprise AI depends on the data and guardrails underneath it.", body: "An agent is only as dependable as the context it can retrieve and the boundaries it must follow. In enterprise systems, that means grounding each action in governed data, making state changes observable, and separating a useful recommendation from an irreversible operation. Graph relationships can add context; data contracts and explicit checks keep it trustworthy." },
-  { tag: "DATABRICKS · DATA ENGINEERING", title: "A medallion design is a contract, not a diagram.", excerpt: "Layering data matters most when each stage has clear quality expectations.", body: "Bronze, Silver and Gold are valuable when they clarify ownership and expectations. Raw ingestion preserves a traceable source. Curated layers standardize shape and meaning. Refined marts expose a stable interface for analytics. Validation, schema evolution and recovery behavior should travel with the data through every layer." },
-  { tag: "KNOWLEDGE GRAPHS · STARDOG", title: "Relationships can be a first-class data product.", excerpt: "A graph can give analytics and AI systems a connected view of enterprise entities.", body: "Tables are excellent at representing records. Many business questions, however, are about how records relate: a customer to an account, a shipment to an event, or a policy to an obligation. A governed knowledge graph can make those links explicit and queryable, giving an AI workflow a more coherent view than isolated documents alone." }
+  {
+    href: noteGuideHref,
+    tag: "Domain · VPC · Deployments · Machines",
+    title: "Instabox Cloud Setup Guide.",
+    excerpt: "parallel AI coding agents or heavy compute tasks all day without slowing down or needing babysitting."
+  },
+  {
+    href: noteGuideHref3,
+    tag: "AI Roadmap",
+    title: "AI ROADMAP",
+    excerpt: "A a step-by-step plan that shows what artificial intelligence projects or skills to build, in what order, and with what goals."
+  },
+  {
+    href: noteGuideHref1,
+    tag: "DATABRICKS · DATA ENGINEERING",
+    title: "LEARN AI CONCEPTS",
+    excerpt: "45 essential concepts. One practical roadmap from LLM fundamentals to production AI engineering."
+  },
+  {
+    href: noteGuideHref1,
+    tag: "Learn System Design",
+    title: "Relationships can be a first-class data product.",
+    excerpt: "A graph can give analytics and AI systems a connected view of enterprise entities."
+  }
+  
 ];
 
 const metrics = [
@@ -124,7 +162,7 @@ function KnowledgeMap({ active, onSelect }: { active: string; onSelect: (id: str
   return (
     <div className="skill-map-shell">
       <svg className="skill-edges" viewBox="0 0 1000 500" preserveAspectRatio="none" aria-hidden="true">
-        <defs><linearGradient id="edge-glow" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#00e5ff" stopOpacity=".46"/><stop offset="1" stopColor="#8a63ff" stopOpacity=".32"/></linearGradient></defs>
+        <defs><linearGradient id="edge-glow" x1="0" y1="0" x2="1" y2="1"><stop stopColor="var(--accent)" stopOpacity=".46"/><stop offset="1" stopColor="var(--violet)" stopOpacity=".32"/></linearGradient></defs>
         {skillEdges.map(([a, b]) => { const first = point(a); const second = point(b); return <line key={`${a}-${b}`} x1={`${first.x}%`} y1={`${first.y}%`} x2={`${second.x}%`} y2={`${second.y}%`} stroke="url(#edge-glow)" strokeWidth="1.4" strokeDasharray="4 7" />; })}
       </svg>
       <div className="map-orbit map-orbit-one" /><div className="map-orbit map-orbit-two" />
@@ -140,8 +178,8 @@ function KnowledgeMap({ active, onSelect }: { active: string; onSelect: (id: str
 
 export default function PortfolioClient() {
   const reducedMotion = useReducedMotion();
-  const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [theme, setTheme] = useState<Theme>("dark");
   const [activeSkill, setActiveSkill] = useState("databricks");
   const [filter, setFilter] = useState("ALL");
   const [openRole, setOpenRole] = useState(0);
@@ -155,9 +193,29 @@ export default function PortfolioClient() {
   const active = skillNodes.find((node) => node.id === activeSkill)!;
   const visibleProjects = filter === "ALL" ? projects : projects.filter((project) => project.category === filter);
 
+  useLayoutEffect(() => {
+    let initialTheme: Theme = "dark";
+    try {
+      if (window.localStorage.getItem(THEME_STORAGE_KEY) === "light") initialTheme = "light";
+    } catch {
+      // Keep the dark default when browser storage is unavailable.
+    }
+    document.documentElement.setAttribute("data-theme", initialTheme);
+    setTheme(initialTheme);
+  }, []);
+
+  function toggleTheme() {
+    const nextTheme: Theme = theme === "dark" ? "light" : "dark";
+    setTheme(nextTheme);
+    document.documentElement.setAttribute("data-theme", nextTheme);
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, nextTheme);
+    } catch {
+      // The current page still changes theme if storage is unavailable.
+    }
+  }
+
   useEffect(() => {
-    const saved = window.localStorage.getItem("portfolio-theme");
-    if (saved === "dark" || saved === "light") setTheme(saved);
     const move = (event: PointerEvent) => {
       document.documentElement.style.setProperty("--pointer-x", `${event.clientX}px`);
       document.documentElement.style.setProperty("--pointer-y", `${event.clientY}px`);
@@ -165,11 +223,6 @@ export default function PortfolioClient() {
     window.addEventListener("pointermove", move, { passive: true });
     return () => window.removeEventListener("pointermove", move);
   }, []);
-
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    window.localStorage.setItem("portfolio-theme", theme);
-  }, [theme]);
 
   useEffect(() => {
     const handleKey = (event: KeyboardEvent) => {
@@ -184,8 +237,8 @@ export default function PortfolioClient() {
     if (q.includes("project") || q.includes("work")) return "Selected work includes Story Reviewer Agent, QE Agent, Synthetic Test Data Generator, Data Reconciliation Agent, Stardog Knowledge Graph solutions, Customer Volume Analytics, and Azure Databricks / ADF data platforms. Use the Projects section to explore each case.";
     if (q.includes("technolog") || q.includes("stack") || q.includes("skill")) return "Core data tools include Azure Databricks, PySpark, Apache Spark, SQL, Azure Data Factory, Delta Lake, ADLS Gen2 and Power BI. Knowledge-graph work includes Stardog and SPARQL; the AI focus includes Python, LangGraph and agent workflows.";
     if (q.includes("ai") || q.includes("agent") || q.includes("langgraph")) return "The AI portfolio focuses on practical agents: story review, quality engineering, synthetic test-data generation and data reconciliation. LangGraph and Python are part of the requested agent-engineering toolkit.";
-    if (q.includes("cert") || q.includes("credential") || q.includes("award")) return "The supplied résumé lists H2R Star Performer of the Quarter for Q4 2022. It does not include a named certification list; the résumé download has the source details.";
-    if (q.includes("experience") || q.includes("career")) return "Krishore has 9+ years in data engineering: UPS India Technology Center (Senior Data & Business Intelligence Analyst, 2024–present), Société Générale Global Solution Center (Big Data, 2019–2024), and Transcentra / Exela (Software Engineer, 2017–2019).";
+    if (q.includes("cert") || q.includes("credential") || q.includes("award")) return "The supplied resume lists H2R Star Performer of the Quarter for Q4 2022. It does not include a named certification list; the resume download has the source details.";
+    if (q.includes("experience") || q.includes("career")) return "Krishore has 9+ years in data engineering: UPS India Technology Center (Senior Data & Business Intelligence Analyst, 2024–present), Societe Generale Global Solution Center (Big Data, 2019–2024), and Transcentra / Exela (Software Engineer, 2017–2019).";
     return "I’m a local, curated portfolio guide rather than a live LLM. Try asking about projects, technologies, AI experience, career history or credentials.";
   }
 
@@ -212,7 +265,7 @@ export default function PortfolioClient() {
             {navLinks.map((link) => <a key={link.href} href={link.href} onClick={() => setMobileOpen(false)}>{link.label}</a>)}
           </div>
           <div className="nav-actions">
-            <button type="button" className="theme-toggle" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`} title={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}>{theme === "dark" ? <Sun size={16}/> : <Moon size={16}/>}</button>
+            <button type="button" className="theme-toggle" onClick={toggleTheme} aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"} title={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"} aria-pressed={theme === "light"}>{theme === "dark" ? <Sun size={17} aria-hidden="true"/> : <Moon size={17} aria-hidden="true"/>}</button>
             <button type="button" className="nav-contact" onClick={openContact}>Let’s talk <ArrowUpRight size={14}/></button>
             <button type="button" className="mobile-menu-button" onClick={() => setMobileOpen(!mobileOpen)} aria-label={mobileOpen ? "Close menu" : "Open menu"} aria-expanded={mobileOpen}>{mobileOpen ? <X size={19}/> : <Menu size={19}/>}</button>
           </div>
@@ -222,19 +275,19 @@ export default function PortfolioClient() {
       <section id="home" className="hero page-width">
         <div className="hero-copy">
           <div className="status-line"><span className="status-pulse"/> SENIOR DATA ENGINEER <span className="status-separator">/</span> AI ENGINEER</div>
-          <h1><span>DATA</span><span>ENGINEER<span className="headline-dot">.</span></span><em>AI BUILDER</em><span className="hero-small">KNOWLEDGE GRAPH EXPLORER</span></h1>
+          <h1><span>DATA</span><span>ENGINEER</span><em>AI BUILDER</em><span className="hero-small">KNOWLEDGE GRAPH EXPLORER</span></h1>
           <p className="hero-lede">Building intelligent data platforms, AI agents, and next-generation business solutions.</p>
           <div className="hero-actions">
             <a href="#projects" className="button-primary">Explore selected work <ArrowDownRight size={17}/></a>
-            <a href={asset("/resume.pdf")} download="Krishore-Kumar-Vasudevan-Resume.pdf" className="button-secondary"><Download size={16}/> Download résumé</a>
+            <a href="/Lead_DataEngineer_KRISHOREKUMAR.pdf" download="Krishore-Kumar-Vasudevan-Resume.pdf" className="button-secondary"><Download size={16}/> Download resume</a>
           </div>
-          <div className="hero-meta"><span><MapPin size={14}/> Chennai, India</span><span className="meta-dot"/><span>9+ years building data systems</span></div>
+          <div className="hero-meta"><span><MapPin size={14}/> Chennai, India</span><span className="meta-dot"/><span>9+ years building data blocks</span></div>
         </div>
         <div className="hero-visual">
           <div className="hero-ring hero-ring-one"/><div className="hero-ring hero-ring-two"/><div className="hero-spark hero-spark-one"/><div className="hero-spark hero-spark-two"/>
           <div className="profile-panel glass">
             <div className="profile-panel-top"><span className="tiny-label"><i/> SYSTEMS PROFILE</span><span className="profile-index">KV — 001</span></div>
-            <div className="profile-art"><Image src={asset("/images/hero-orbit-optimized.webp")} alt="Abstract glass orbit with a luminous cyan core" fill priority fetchPriority="high" sizes="(max-width: 720px) 90vw, 520px"/><div className="profile-art-shade"/><div className="profile-monogram">K<span>V</span><i>.</i></div><div className="profile-chip"><span className="chip-signal"/> BUILDING IN PROGRESS</div></div>
+            <div className="profile-art"><Image src="/images/hero-orbit-optimized.webp" alt="Abstract glass orbit with a luminous cyan core" fill priority fetchPriority="high" sizes="(max-width: 720px) 90vw, 520px"/><div className="profile-art-shade"/><div className="profile-monogram">K<span>V</span><i>.</i></div><div className="profile-chip"><span className="chip-signal"/> BUILDING IN PROGRESS</div></div>
             <div className="profile-panel-bottom"><div><span className="profile-caption">FOCUS</span><strong>Data platforms · AI systems</strong></div><div className="profile-arrow"><ArrowUpRight size={18}/></div></div>
           </div>
           <div className="orbit-tag orbit-tag-one"><Database size={13}/> DATA SYSTEMS</div><div className="orbit-tag orbit-tag-two"><Sparkles size={13}/> APPLIED AI</div>
@@ -246,11 +299,11 @@ export default function PortfolioClient() {
       <section id="command" className="command page-width section-block">
         <div className="command-header"><div><span className="eyebrow">LIVE SIGNAL / 2026</span><h2>Experience, translated<br/><span>into outcomes.</span></h2></div><div className="command-note"><Activity size={16}/><span>Data engineering × intelligence</span><span className="command-note-dot"/></div></div>
         <div className="metrics-grid">{metrics.map((item, index) => <MetricCard key={item.label} item={item} index={index}/>)}</div>
-        <div className="metric-footnote"><span className="footnote-line"/>Reported outcomes from selected résumé projects; percentages and savings retain their original project context.</div>
+        <div className="metric-footnote"><span className="footnote-line"/>Reported outcomes from selected resume projects; percentages and savings retain their original project context.</div>
       </section>
 
       <section id="about" className="about page-width section-block">
-        <SectionIntro number="01" eyebrow="THE ENGINEERING PRACTICE" title="Data is the substrate.\nIntelligence is the interface." copy="I build the connective layer between cloud data, operational workflows and AI—turning complex systems into reliable products teams can trust."/>
+        <SectionIntro number="01" eyebrow="THE ENGINEERING PRACTICE" title="Data is the substrate. Intelligence is the interface." copy="I build the connective layer between cloud data, operational workflows and AI—turning complex systems into reliable products teams can trust."/>
         <div className="bento-grid">
           <article className="bento-card about-card glass">
             <div className="card-topline"><span className="eyebrow">ABOUT / 001</span><ArrowUpRight size={16}/></div>
@@ -260,27 +313,31 @@ export default function PortfolioClient() {
             <div className="card-grid-dots" aria-hidden="true"/>
           </article>
           <article className="bento-card image-card glass">
-            <Image src={asset("/images/data-platform.jpg")} alt="Abstract luminous data streams moving through a glass platform" fill sizes="(max-width: 760px) 100vw, 50vw"/>
+            <Image src="/images/data-platform.jpg" alt="Abstract luminous data streams moving through a glass platform" fill sizes="(max-width: 760px) 100vw, 50vw"/>
             <div className="image-overlay"/><div className="image-card-content"><span className="eyebrow">DATA ENGINEERING / 002</span><h3>Reliable data.<br/>Ready for decisions.</h3><div className="tag-row"><span>AZURE</span><span>DATABRICKS</span><span>SPARK</span></div></div>
           </article>
           <article className="bento-card graph-card glass">
-            <Image src={asset("/images/knowledge-graph.jpg")} alt="Connected cyan and violet nodes in a dark knowledge graph" fill sizes="(max-width: 760px) 100vw, 50vw"/>
+            <Image src="/images/knowledge-graph.jpg" alt="Connected cyan and violet nodes in a dark knowledge graph" fill sizes="(max-width: 760px) 100vw, 50vw"/>
             <div className="image-overlay graph-overlay"/><div className="graph-watermark"><Network size={18}/><span>ENTITY → RELATIONSHIP → CONTEXT</span></div><div className="graph-card-copy"><span className="eyebrow">KNOWLEDGE SYSTEMS / 003</span><h3>Make relationships<br/><span>queryable.</span></h3><p>Knowledge graphs add connected context to data and AI workflows.</p></div>
           </article>
           <article className="bento-card recognition-card glass">
-            <div className="card-topline"><span className="eyebrow">RECOGNITION / 004</span><Award size={17}/></div><div className="award-halo"><Award size={24}/></div><span className="recognition-kicker">H2R · Q4 2022</span><h3>Star Performer<br/>of the Quarter</h3><p>Recognition listed in the supplied résumé.</p><span className="recognition-foot">SOCIÉTÉ GÉNÉRALE</span>
+            <div className="card-topline"><span className="eyebrow">Onsite Engagement/ 004</span><Award size={17}/></div><div className="award-halo"><Award size={24}/></div><span className="recognition-kicker">H2R · Q4 2022</span><h3>FRANCE<br/>Paris</h3><p>Selected for a strategic project kickoff in Paris, collaborating with global stakeholders to align business objectives and delivery execution..</p><span className="recognition-foot">Societe Generale</span>
           </article>
           <article className="bento-card stack-card glass">
             <div className="card-topline"><span className="eyebrow">PLATFORM DNA / 005</span><Layers3 size={16}/></div><h3>Built across<br/>the full stack.</h3><div className="stack-rail"><span className="stack-dot"/><div><b>01 / INGEST</b><p>ADF · Talend · ETL / ELT</p></div></div><div className="stack-rail"><span className="stack-dot violet-dot"/><div><b>02 / TRANSFORM</b><p>Databricks · Spark · Delta</p></div></div><div className="stack-rail"><span className="stack-dot blue-dot"/><div><b>03 / ACTIVATE</b><p>SQL · Power BI · AI agents</p></div></div>
           </article>
           <article className="bento-card credentials-card glass">
-            <div className="card-topline"><span className="eyebrow">CERTIFICATIONS / 006</span><Code2 size={16}/></div><div className="credential-number">—</div><h3>Credential list<br/><span>not provided.</span></h3><p>The supplied résumé does not name certifications. Add verified credentials here when ready.</p><a href={asset("/resume.pdf")} download className="text-link">Review résumé <ArrowRight size={15}/></a>
+            <div className="card-topline"><span className="eyebrow">CERTIFICATIONS / 006</span><Code2 size={16}/></div><div className="credential-number">—</div><h3>Generative AI Leader<br/><span>Talend 3.7</span></h3><p>AI Architect certification under Progress.</p><a href="/CertGAIL.pdf" download className="text-link">Review Certificate <ArrowRight size={15}/></a>
+          </article>
+		  
+		  <article className="bento-card stack-card glass">
+            <div className="card-topline"><span className="eyebrow">IMPACT & OWNERSHIPS / 007</span><Layers3 size={16}/></div><h3>Built across<br/>the full stack.</h3><div className="stack-rail"><span className="stack-dot"/><div><b>01 / Professional & Concise</b><p>Led planning and execution of team-building events, offsite gatherings, and employee engagement initiatives.</p></div></div><div className="stack-rail"><span className="stack-dot violet-dot"/><div><b>02 / Employee Engagement</b><p>Coordinated CSR programs, mobilizing teams for social impact activities and volunteer participation.</p></div></div><div className="stack-rail"><span className="stack-dot blue-dot"/><div><b>03 / CSR Coordinator</b><p>Played a key role in the Fun & Fund Committee, enhancing team morale and organizational culture.</p></div></div>
           </article>
         </div>
       </section>
 
       <section id="skills" className="skills page-width section-block">
-        <SectionIntro number="02" eyebrow="INTERACTIVE SKILLS MAP" title="A connected toolkit." copy="Select any node to see where it fits, the work it supports, and its closest related technologies."/>
+        <SectionIntro number="02" eyebrow="INTERACTIVE SKILLS MAP" title="A connected toolkit" copy="Select any node to see where it fits, the work it supports, and its closest related technologies."/>
         <div className="skills-layout">
           <div className="skill-map-card glass"><div className="map-toolbar"><span><i/> KNOWLEDGE GRAPH / ENGINEERING SKILLS</span><span>12 NODES · 15 LINKS</span></div><KnowledgeMap active={activeSkill} onSelect={setActiveSkill}/><div className="map-legend"><span><i className="legend-cyan"/> DATA ENGINEERING</span><span><i className="legend-violet"/> AI & SEMANTICS</span><span><i className="legend-blue"/> DELIVERY</span></div></div>
           <m.aside className="skill-inspector glass" key={active.id} initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.28 }}>
@@ -292,7 +349,7 @@ export default function PortfolioClient() {
       </section>
 
       <section id="projects" className="projects page-width section-block">
-        <SectionIntro number="03" eyebrow="SELECTED PROJECTS" title="Systems built to matter." copy="A selection across agentic workflows, enterprise data platforms and connected knowledge. Impact statements are qualitative unless a résumé result is shown explicitly."/>
+        <SectionIntro number="03" eyebrow="SELECTED PROJECTS" title="Systems built to matter." copy="A selection across agentic workflows, enterprise data platforms and connected knowledge. Impact statements are qualitative unless a resume result is shown explicitly."/>
         <div className="project-toolbar"><div className="project-filters" role="group" aria-label="Filter projects">{["ALL", "AI", "DATA", "GRAPH"].map((item) => <button key={item} className={filter === item ? "filter-active" : ""} onClick={() => setFilter(item)}>{item === "ALL" ? "All work" : item === "GRAPH" ? "Knowledge graphs" : item}</button>)}</div><span>{String(visibleProjects.length).padStart(2, "0")} CASES / 10</span></div>
         <m.div className="project-grid">{visibleProjects.map((project, index) => <m.article key={project.title} className={`project-card glass accent-${project.accent}`} initial={reducedMotion ? false : { opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.12 }} transition={{ duration: 0.42, delay: Math.min(index * 0.035, 0.2) }} onClick={() => setSelectedProject(project)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setSelectedProject(project); } }} role="button" tabIndex={0} aria-label={`View details for ${project.title}`}>
           <div className="project-art"><Image src={project.image} alt="" fill sizes="(max-width: 640px) 100vw, (max-width: 1050px) 50vw, 33vw"/><span className="project-category">{project.category === "GRAPH" ? "KNOWLEDGE GRAPH" : project.category === "AI" ? "AI ENGINEERING" : "DATA ENGINEERING"}</span><span className="project-art-index">0{projects.indexOf(project) + 1}</span><div className="project-art-shade"/></div>
@@ -311,12 +368,34 @@ export default function PortfolioClient() {
 
       <section id="journal" className="journal page-width section-block">
         <SectionIntro number="05" eyebrow="ENGINEERING NOTES" title="Signals worth following." copy="Field notes on the systems around the work: dependable data, useful AI and connected context."/>
-        <div className="journal-grid">{notes.map((note, index) => <m.button type="button" key={note.title} className={`journal-card glass journal-${index + 1}`} onClick={() => setSelectedNote(note)} initial={reducedMotion ? false : { opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: 0.25 }} transition={{ duration: 0.45, delay: index * 0.08 }}><span className="journal-number">0{index + 1} / FIELD NOTE</span><span className="journal-art"><span className="journal-orbit"/><span className="journal-art-core">{index === 0 ? <Bot size={25}/> : index === 1 ? <Database size={25}/> : <Network size={25}/>}</span></span><span className="journal-tag">{note.tag}</span><strong>{note.title}</strong><span className="journal-excerpt">{note.excerpt}</span><span className="journal-read">READ NOTE <ArrowUpRight size={14}/></span></m.button>)}</div>
+        <div className="journal-grid">
+          {notes.map((note, index) => (
+            <m.button
+              type="button"
+              key={note.title}
+              className={`journal-card glass journal-${index + 1}`}
+              onClick={() => setSelectedNote(note)}
+              aria-label={`Open guide for ${note.title}`}
+              aria-haspopup="dialog"
+              aria-expanded={selectedNote?.title === note.title}
+              initial={reducedMotion ? false : { opacity: 0, y: 16 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 0.25 }}
+              transition={{ duration: 0.45, delay: index * 0.08 }}
+            >
+              <span className="journal-number">0{index + 1} / FIELD NOTE</span>
+              <span className="journal-tag">{note.tag}</span>
+              <strong>{note.title}</strong>
+              <span className="journal-excerpt">{note.excerpt}</span>
+              <span className="journal-read">READ NOTE <ArrowUpRight size={14}/></span>
+            </m.button>
+          ))}
+        </div>
       </section>
 
       <section id="contact" className="contact page-width section-block">
         <div className="contact-card glass"><div className="contact-ambient"/><div className="contact-main"><span className="eyebrow"><i/> THE NEXT SYSTEM STARTS WITH A CONVERSATION</span><h2>Let’s build what<br/><span>comes next.</span></h2><p>For data platforms, AI engineering, or knowledge-graph opportunities, get in touch.</p><a className="button-primary contact-cta" href="mailto:vkrishorekumar@gmail.com">Start a conversation <ArrowUpRight size={17}/></a></div>
-          <div className="contact-links"><a className="contact-link" href="mailto:vkrishorekumar@gmail.com"><span className="contact-icon"><Mail size={17}/></span><span><small>EMAIL</small><b>vkrishorekumar@gmail.com</b></span><ArrowUpRight size={16}/></a><a className="contact-link" href="https://www.linkedin.com/in/vkrishorekumar/" target="_blank" rel="noreferrer"><span className="contact-icon"><Linkedin size={17}/></span><span><small>LINKEDIN</small><b>Connect with Krishore</b></span><ArrowUpRight size={16}/></a><a className="contact-link" href="https://github.com/search?q=krishorekumar&type=users" target="_blank" rel="noreferrer"><span className="contact-icon"><Github size={17}/></span><span><small>GITHUB</small><b>Search public profiles</b></span><ArrowUpRight size={16}/></a><a className="contact-link" href={asset("/resume.pdf")} download="Krishore-Kumar-Vasudevan-Resume.pdf"><span className="contact-icon"><Download size={17}/></span><span><small>RÉSUMÉ</small><b>Download the full profile</b></span><ArrowUpRight size={16}/></a></div>
+          <div className="contact-links"><a className="contact-link" href="mailto:vkrishorekumar@gmail.com"><span className="contact-icon"><Mail size={17}/></span><span><small>EMAIL</small><b>vkrishorekumar@gmail.com</b></span><ArrowUpRight size={16}/></a><a className="contact-link" href="https://www.linkedin.com/in/vkrishorekumar/" target="_blank" rel="noreferrer"><span className="contact-icon"><Linkedin size={17}/></span><span><small>LINKEDIN</small><b>Connect with Krishore</b></span><ArrowUpRight size={16}/></a><a className="contact-link" href="https://github.com/search?q=krishorekumar&type=users" target="_blank" rel="noreferrer"><span className="contact-icon"><Github size={17}/></span><span><small>GITHUB</small><b>Search public profiles</b></span><ArrowUpRight size={16}/></a><a className="contact-link" href="/Lead_DataEngineer_KRISHOREKUMAR.pdf" download="Krishore-Kumar-Vasudevan-Resume.pdf"><span className="contact-icon"><Download size={17}/></span><span><small>ReSUMe</small><b>Download the full profile</b></span><ArrowUpRight size={16}/></a></div>
           <div className="contact-coordinate"><MapPin size={13}/> CHENNAI, INDIA <span/> AVAILABLE FOR A GOOD PROBLEM</div>
         </div>
       </section>
@@ -326,8 +405,49 @@ export default function PortfolioClient() {
       <button className={`assistant-launcher ${assistantOpen ? "launcher-open" : ""}`} onClick={() => setAssistantOpen(!assistantOpen)} aria-label={assistantOpen ? "Close portfolio assistant" : "Open portfolio assistant"} aria-expanded={assistantOpen}>{assistantOpen ? <X size={19}/> : <><span className="assistant-launch-icon"><Sparkles size={16}/></span><span>Ask the guide</span><i/></>}</button>
       <AnimatePresence>{assistantOpen && <m.aside className="assistant-panel glass" initial={{ opacity: 0, y: 18, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 18, scale: 0.97 }} transition={{ duration: 0.2 }} aria-label="Local portfolio assistant"><div className="assistant-head"><span className="assistant-avatar"><Sparkles size={16}/></span><div><b>Portfolio guide</b><small><i/> CURATED · LOCAL</small></div><button onClick={() => setAssistantOpen(false)} aria-label="Close assistant"><X size={17}/></button></div><div className="assistant-messages" aria-live="polite">{messages.map((message, index) => <div key={`${message.from}-${index}`} className={`chat-bubble ${message.from === "you" ? "chat-you" : "chat-ai"}`}>{message.text}</div>)}</div><div className="suggested-questions"><span>QUICK ASK</span><div>{["Tell me about the projects", "What technologies do you use?", "Explain the AI work", "Show certifications"].map((q) => <button key={q} onClick={() => { setDraft(q); window.setTimeout(() => { const form = document.getElementById("assistant-form") as HTMLFormElement | null; form?.requestSubmit(); }, 0); }}>{q}</button>)}</div></div><form id="assistant-form" className="assistant-form" onSubmit={submitQuestion}><input value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Ask about the work…" aria-label="Ask about the portfolio"/><button type="submit" aria-label="Send question"><Send size={16}/></button></form><span className="assistant-disclaimer">A local portfolio demo with curated answers — no external AI call.</span></m.aside>}</AnimatePresence>
 
+      <AnimatePresence>
+        {selectedNote && (
+          <m.div
+            className="modal-backdrop note-html-backdrop"
+            role="presentation"
+            onClick={() => setSelectedNote(null)}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+          >
+            <m.section
+              className="note-html-modal glass"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="note-html-title"
+              onClick={(event) => event.stopPropagation()}
+              initial={{ opacity: 0, y: 18, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 14, scale: 0.98 }}
+            >
+              <div className="note-html-toolbar">
+                <div>
+                  <span className="eyebrow">FIELD NOTE / HTML PREVIEW</span>
+                  <h2 id="note-html-title">{selectedNote.title}</h2>
+                </div>
+                <button type="button" className="modal-close" onClick={() => setSelectedNote(null)} aria-label="Close field note">
+                  <X size={18}/>
+                </button>
+              </div>
+              <iframe
+                className="note-html-frame"
+                src={selectedNote.href}
+                title={selectedNote.title}
+                loading="lazy"
+                sandbox="allow-scripts allow-forms allow-popups"
+                referrerPolicy="no-referrer"
+              />
+            </m.section>
+          </m.div>
+        )}
+      </AnimatePresence>
+
       <AnimatePresence>{selectedProject && <m.div className="modal-backdrop" role="presentation" onClick={() => setSelectedProject(null)} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}><m.section className="detail-modal glass" role="dialog" aria-modal="true" aria-labelledby="project-modal-title" onClick={(event) => event.stopPropagation()} initial={{ opacity: 0, y: 18, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 14, scale: 0.98 }}><button className="modal-close" onClick={() => setSelectedProject(null)} aria-label="Close project details"><X size={18}/></button><div className="modal-image"><Image src={selectedProject.image} alt="" fill sizes="(max-width: 640px) 100vw, 740px"/></div><span className="eyebrow">CASE STUDY / {selectedProject.category}</span><h2 id="project-modal-title">{selectedProject.title}</h2><p>{selectedProject.summary}</p><div className="modal-impact"><span>BUSINESS IMPACT</span><b>{selectedProject.impact}</b></div><div className="inspector-block"><span>TECHNOLOGY STACK</span><div className="tag-row">{selectedProject.stack.map((tech) => <span key={tech}>{tech}</span>)}</div></div><a href="mailto:vkrishorekumar@gmail.com?subject=Portfolio%20project%20conversation" className="text-link">Discuss a similar challenge <ArrowUpRight size={15}/></a></m.section></m.div>}</AnimatePresence>
-      <AnimatePresence>{selectedNote && <m.div className="modal-backdrop" role="presentation" onClick={() => setSelectedNote(null)} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}><m.article className="note-modal glass" role="dialog" aria-modal="true" aria-labelledby="note-modal-title" onClick={(event) => event.stopPropagation()} initial={{ opacity: 0, y: 18, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 14, scale: 0.98 }}><button className="modal-close" onClick={() => setSelectedNote(null)} aria-label="Close note"><X size={18}/></button><span className="eyebrow">{selectedNote.tag}</span><h2 id="note-modal-title">{selectedNote.title}</h2><p>{selectedNote.body}</p><span className="note-modal-credit">ENGINEERING NOTE / KRISHORE KUMAR VASUDEVAN</span></m.article></m.div>}</AnimatePresence>
     </main>
     </LazyMotion>
   );

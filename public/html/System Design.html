@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<!-- saved from url=(0287)https://designed-to-scale.vercel.app/?utm_source=sp_auto_dm&fbclid=PAVERFWAWGbCFleHRuA2FlbQIxMABwZG9mAmZkaWQWUTxCpzdPxeZQpw-%2DfmnlrIoYnL9cQ3NydGMGYXBwX2lkDzEyNDAyNDU3NDI4NzQxNAABp87NCNmVoHFFJ24RyebII82o2LFYnC5GlCWxBloOghdcoie7ZLyTE75WPoeS_aem_sLhouhBfm6ABJxLIfKNfcQ#/request-lifecycle/1 -->
+<html lang="en" data-start-lang="en" data-layout="desktop"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+    
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>How a Request Travels · System Design</title>
+    <meta name="description" content="An interactive system design course: each idea is an animated diagram you step through — load balancing, caching, sharding, consensus, queues and whole-system designs, from one server to millions of users.">
+    <meta name="author" content="Dilum Sanjaya">
+    <link rel="canonical" href="https://designed-to-scale.vercel.app/">
+
+    <!-- the icon and the browser's toolbar colour (switched with the theme in src/main.js);
+         the favicon is public/favicon.svg, inlined here by vite.config.js -->
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 10.6V15.4M8.2 19.4V15.4H23.8V18.6' fill='none' stroke='%231d1b18' stroke-width='2' stroke-linejoin='round' stroke-linecap='round'/%3E%3Crect x='9' y='2.4' width='14' height='8.6' rx='2.6' fill='%23fcd4ad' stroke='%231d1b18' stroke-width='2'/%3E%3Crect x='2' y='19.4' width='12.4' height='9' rx='2.6' fill='%23a9c5e8' stroke='%231d1b18' stroke-width='2'/%3E%3Cpath d='M18 20.4V27.2A5.8 2.2 0 0 0 29.6 27.2V20.4Z' fill='%23cbbae6'/%3E%3Cellipse cx='23.8' cy='20.4' rx='5.8' ry='2.2' fill='%23ece4f6'/%3E%3Cpath d='M18 20.4V27.2A5.8 2.2 0 0 0 29.6 27.2V20.4' fill='none' stroke='%231d1b18' stroke-width='2' stroke-linejoin='round'/%3E%3Cellipse cx='23.8' cy='20.4' rx='5.8' ry='2.2' fill='none' stroke='%231d1b18' stroke-width='2'/%3E%3C/svg%3E">
+    <meta name="theme-color" content="#f4ebe0">
+
+    <!-- link previews: Open Graph (Facebook, LinkedIn, Slack, Discord, iMessage…) and X -->
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="System Design">
+    <meta property="og:title" content="System Design — an interactive course">
+    <meta property="og:description" content="An interactive system design course: each idea is an animated diagram you step through — load balancing, caching, sharding, consensus, queues and whole-system designs, from one server to millions of users.">
+    <meta property="og:url" content="https://designed-to-scale.vercel.app/">
+    <meta property="og:image" content="https://designed-to-scale.vercel.app/og.jpg">
+    <meta property="og:image:type" content="image/jpeg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="System Design: an isometric diagram of users, a load balancer and three servers.">
+    <meta property="og:locale" content="en_US">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:creator" content="@DilumSanjaya">
+    <meta name="twitter:title" content="System Design — an interactive course">
+    <meta name="twitter:description" content="An interactive system design course: each idea is an animated diagram you step through — load balancing, caching, sharding, consensus, queues and whole-system designs, from one server to millions of users.">
+    <meta name="twitter:image" content="https://designed-to-scale.vercel.app/og.jpg">
+    <meta name="twitter:image:alt" content="System Design: an isometric diagram of users, a load balancer and three servers.">
+
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"Course","name":"System Design","description":"An interactive system design course: each idea is an animated diagram you step through — load balancing, caching, sharding, consensus, queues and whole-system designs, from one server to millions of users.","url":"https://designed-to-scale.vercel.app/","image":"https://designed-to-scale.vercel.app/og.jpg","inLanguage":"en","isAccessibleForFree":true,"educationalLevel":"Beginner to advanced","author":{"@type":"Person","name":"Dilum Sanjaya","url":"https://x.com/DilumSanjaya"},"provider":{"@type":"Person","name":"Dilum Sanjaya","url":"https://x.com/DilumSanjaya"}}</script>
+    <script>
+      // apply a saved dark theme before the first paint, so the page never flashes light
+      try {
+        if (JSON.parse(localStorage.getItem('sdt:theme')) === 'dark') document.documentElement.dataset.theme = 'dark';
+      } catch (e) {}
+      // The language: ?lang= in the link, else the one the reader picked, else the first of the
+      // browser's languages the course speaks (es-MX → es, zh-TW → zh-Hant), else English.
+      // A language found this way isn't stored, so a later choice from the menu still wins.
+      // src/main.js (pickLang) reads the answer from data-start-lang.
+      try {
+        var LANGS = ["en","ar","de","el","es","fa","fr","he","hi","id","it","ja","ko","nl","pl","pt","ru","tr","uk","vi","zh-Hans","zh-Hant"];
+        var fromBrowser = function () {
+          var prefs = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || 'en'];
+          for (var i = 0; i < prefs.length; i++) {
+            var tag = String(prefs[i]).toLowerCase().replace(/_/g, '-');
+            var base = tag.split('-')[0];
+            var id =
+              base === 'zh' ? (/-(hant|tw|hk|mo)(-|$)/.test(tag) ? 'zh-Hant' : 'zh-Hans')
+              : base === 'yue' ? 'zh-Hant'
+              : base === 'iw' ? 'he' // old codes some systems still send
+              : base === 'in' ? 'id'
+              : base;
+            if (LANGS.indexOf(id) >= 0) return id;
+          }
+          return 'en';
+        };
+        var stored = null;
+        try {
+          stored = JSON.parse(localStorage.getItem('sdt:lang'));
+        } catch (e) {}
+        var lang = new URLSearchParams(location.search).get('lang') || stored || fromBrowser();
+        document.documentElement.dataset.startLang = lang;
+        // another language loads its words first: keep the page hidden until then (see boot() in src/main.js)
+        if (lang !== 'en') {
+          document.documentElement.dataset.langPending = '1';
+          if (lang === 'ar' || lang === 'fa' || lang === 'he') document.documentElement.dir = 'rtl';
+        }
+      } catch (e) {}
+      // pick the layout before the first paint too (same rule as fitWindow in src/main.js)
+      var w = innerWidth, h = innerHeight;
+      document.documentElement.dataset.layout = w >= 1200 && h >= 560 ? 'desktop' : w >= 960 && h >= 600 ? 'tablet' : 'stack';
+    </script>
+    <script type="module" crossorigin="" src="./System Design_files/index-CYJ8TvT2.js.download"></script>
+    <link rel="stylesheet" crossorigin="" href="./System Design_files/index-0cmmf6ek.css">
+  <style type="text/css" id="mytempCss">._8mqQwQ { display: none; } ._1TWLMK.icF5zO { opacity: 0.01; }</style></head>
+  <body>
+    <div id="app">
+  <div class="window" style="zoom: 0.993478; width: 1924.55px; height: 920px;">
+    <header class="topbar">
+      <button class="menu-btn" id="menu-btn" type="button" data-t-aria="Open the course menu" aria-label="Open the course menu" aria-expanded="false" aria-controls="sidebar"><svg class="i " width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16"></path><path d="M4 12h16"></path><path d="M4 19h16"></path></svg></button>
+      <a class="brand" href="https://designed-to-scale.vercel.app/?utm_source=sp_auto_dm&amp;fbclid=PAVERFWAWGbCFleHRuA2FlbQIxMABwZG9mAmZkaWQWUTxCpzdPxeZQpw--fmnlrIoYnL9cQ3NydGMGYXBwX2lkDzEyNDAyNDU3NDI4NzQxNAABp87NCNmVoHFFJ24RyebII82o2LFYnC5GlCWxBloOghdcoie7ZLyTE75WPoeS_aem_sLhouhBfm6ABJxLIfKNfcQ#/" aria-label="System Design — home">
+        <svg class="logo" width="30" height="30" viewBox="0 0 32 32" aria-hidden="true">
+          <path d="M16 10.6V15.4M8.2 19.4V15.4H23.8V18.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"></path>
+          <rect x="9" y="2.4" width="14" height="8.6" rx="2.6" fill="#fcd4ad" stroke="currentColor" stroke-width="1.8"></rect>
+          <rect x="2" y="19.4" width="12.4" height="9" rx="2.6" fill="#a9c5e8" stroke="currentColor" stroke-width="1.8"></rect>
+          <path d="M18 20.4V27.2A5.8 2.2 0 0 0 29.6 27.2V20.4Z" fill="#cbbae6"></path>
+          <ellipse cx="23.8" cy="20.4" rx="5.8" ry="2.2" fill="#ece4f6"></ellipse>
+          <path d="M18 20.4V27.2A5.8 2.2 0 0 0 29.6 27.2V20.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"></path>
+          <ellipse cx="23.8" cy="20.4" rx="5.8" ry="2.2" fill="none" stroke="currentColor" stroke-width="1.8"></ellipse>
+        </svg>
+        <span class="brand__name">System <span>Design</span></span>
+      </a>
+      <nav class="nav">
+        <button class="nav__item btn-pop is-active" type="button" data-nav="learn"><svg class="i " width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v16"></path><path d="M20.001 19A2 2 0 0022 17V5a2 2 0 00-1.999-2L16 3.002A5 5 0 0012 5a5 5 0 00-4-2H4a2 2 0 00-2 2v12a2 2 0 001.999 2H8a5 5 0 014 2 5 5 0 014-2z"></path></svg><span data-t="Learn">Learn</span></button><button class="nav__item " type="button" data-nav="practice"><svg class="i " width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"></path><circle cx="12" cy="12" r="3"></circle></svg><span data-t="Practice">Practice</span></button><button class="nav__item " type="button" data-nav="blueprints"><svg class="i " width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"></rect><path d="M10 4v4"></path><path d="M2 8h20"></path><path d="M6 4v4"></path></svg><span data-t="Blueprints">Blueprints</span></button><button class="nav__item " type="button" data-nav="cheatsheets"><svg class="i " width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"></rect><path d="M13.5 3.5h5.5a1.5 1.5 0 0 1 1.5 1.5v5.5"></path><path d="M3.5 13.5v5.5a1.5 1.5 0 0 0 1.5 1.5h5.5"></path><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"></rect></svg><span data-t="Cheatsheets">Cheatsheets</span></button>
+      </nav>
+      <button class="search" id="search-open" type="button" data-t-aria="Search the course" aria-label="Search the course" aria-keyshortcuts="Control+K">
+        <svg class="i " width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 21-4.34-4.34"></path><circle cx="11" cy="11" r="8"></circle></svg>
+        <span class="search__hint" data-t="Search lessons &amp; concepts…">Search lessons &amp; concepts…</span>
+        <kbd>Ctrl K</kbd>
+      </button>
+      <div class="lang">
+        <button class="lang__btn" id="lang-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="Language: English">
+          <svg class="i " width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path><path d="M2 12h20"></path></svg><span class="lang__code">EN</span><svg class="i lang__chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+        </button>
+        <div class="lang__menu" id="lang-menu" role="menu" data-t-aria="Language" aria-label="Language" hidden="">
+          <div class="lang__head" data-t="Language">Language</div>
+          <div class="lang__grid">
+            <button class="lang__item is-on" type="button" role="menuitemradio" aria-checked="true" data-lang="en">
+                <span class="lang__tile"><svg class="i " width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></span>
+                <span class="lang__names"><b dir="auto" lang="en">English</b><span data-t="English">English</span></span>
+              </button><button class="lang__item " type="button" role="menuitemradio" aria-checked="false" data-lang="es">
+                <span class="lang__tile">ES</span>
+                <span class="lang__names"><b dir="auto" lang="es">Español</b><span data-t="Spanish">Spanish</span></span>
+              </button><button class="lang__item " type="button" role="menuitemradio" aria-checked="false" data-lang="pt">
+                <span class="lang__tile">PT</span>
+                <span class="lang__names"><b dir="auto" lang="pt">Português</b><span data-t="Portuguese">Portuguese</span></span>
+              </button><button class="lang__item " type="button" role="menuitemradio" aria-checked="false" data-lang="fr">
+                <span class="lang__tile">FR</span>
+                <span class="lang__names"><b dir="auto" lang="fr">Français</b><span data-t="French">French</span></span>
+              </button><button class="lang__item " type="button" role="menuitemradio" aria-checked="false" data-lang="it">
+                <span class="lang__tile">IT</span>
+                <span class="lang__names"><b dir="auto" lang="it">Italiano</b><span data-t="Italian">Italian</span></span>
+              </button><button class="lang__item " type="button" role="menuitemradio" aria-checked="false" data-lang="de">
+                <span class="lang__tile">DE</span>
+                <span class="lang__names"><b dir="auto" lang="de">Deutsch</b><span data-t="German">German</span></span>
+              </button><button class="lang__item " type="button" role="menuitemradio" aria-checked="false" data-lang="nl">
+                <span class="lang__tile">NL</span>
+                <span class="lang__names"><b dir="auto" lang="nl">Nederlands</b><span data-t="Dutch">Dutch</span></span>
+              </button><button class="lang__item " type="button" role="menuitemradio" aria-checked="false" data-lang="pl">
+                <span class="lang__tile">PL</span>
+                <span class="lang__names"><b dir="auto" lang="pl">Polski</b><span data-t="Polish">Polish</span></span>
+              </button><button class="lang__item " type="button" role="menuitemradio" aria-checked="false" data-lang="tr">
+                <span class="lang__tile">TR</span>
+                <span class="lang__names"><b dir="auto" lang="tr">Türkçe</b><span data-t="Turkish">Turkish</span></span>
+              </button><button class="lang__item " type="button" role="menuitemradio" aria-checked="false" data-lang="id">
+                <span class="lang__tile">ID</span>
+                <span class="lang__names"><b dir="auto" lang="id">Bahasa Indonesia</b><span data-t="Indonesian">Indonesian</span></span>
+              </button><button class="lang__item " type="button" role="menuitemradio" aria-checked="false" data-lang="vi">
+                <span class="lang__tile">VI</span>
+                <span class="lang__names"><b dir="auto" lang="vi">Tiếng Việt</b><span data-t="Vietnamese">Vietnamese</span></span>
+              </button><button class="lang__item " type="button" role="menuitemradio" aria-checked="false" data-lang="el">
+                <span class="lang__tile">EL</span>
+                <span class="lang__names"><b dir="auto" lang="el">Ελληνικά</b><span data-t="Greek">Greek</span></span>
+              </button><button class="lang__item " type="button" role="menuitemradio" aria-checked="false" data-lang="uk">
+                <span class="lang__tile">UA</span>
+                <span class="lang__names"><b dir="auto" lang="uk">Українська</b><span data-t="Ukrainian">Ukrainian</span></span>
+              </button><button class="lang__item " type="button" role="menuitemradio" aria-checked="false" data-lang="ru">
+                <span class="lang__tile">RU</span>
+                <span class="lang__names"><b dir="auto" lang="ru">Русский</b><span data-t="Russian">Russian</span></span>
+              </button><button class="lang__item " type="button" role="menuitemradio" aria-checked="false" data-lang="zh-Hans">
+                <span class="lang__tile">简</span>
+                <span class="lang__names"><b dir="auto" lang="zh-Hans">简体中文</b><span data-t="Chinese (Simplified)">Chinese (Simplified)</span></span>
+              </button><button class="lang__item " type="button" role="menuitemradio" aria-checked="false" data-lang="zh-Hant">
+                <span class="lang__tile">繁</span>
+                <span class="lang__names"><b dir="auto" lang="zh-Hant">繁體中文</b><span data-t="Chinese (Traditional)">Chinese (Traditional)</span></span>
+              </button><button class="lang__item " type="button" role="menuitemradio" aria-checked="false" data-lang="ja">
+                <span class="lang__tile">JA</span>
+                <span class="lang__names"><b dir="auto" lang="ja">日本語</b><span data-t="Japanese">Japanese</span></span>
+              </button><button class="lang__item " type="button" role="menuitemradio" aria-checked="false" data-lang="ko">
+                <span class="lang__tile">KO</span>
+                <span class="lang__names"><b dir="auto" lang="ko">한국어</b><span data-t="Korean">Korean</span></span>
+              </button><button class="lang__item " type="button" role="menuitemradio" aria-checked="false" data-lang="hi">
+                <span class="lang__tile">HI</span>
+                <span class="lang__names"><b dir="auto" lang="hi">हिन्दी</b><span data-t="Hindi">Hindi</span></span>
+              </button><button class="lang__item " type="button" role="menuitemradio" aria-checked="false" data-lang="ar">
+                <span class="lang__tile">AR</span>
+                <span class="lang__names"><b dir="auto" lang="ar">العربية</b><span data-t="Arabic">Arabic</span></span>
+              </button><button class="lang__item " type="button" role="menuitemradio" aria-checked="false" data-lang="fa">
+                <span class="lang__tile">FA</span>
+                <span class="lang__names"><b dir="auto" lang="fa">فارسی</b><span data-t="Persian">Persian</span></span>
+              </button><button class="lang__item " type="button" role="menuitemradio" aria-checked="false" data-lang="he">
+                <span class="lang__tile">HE</span>
+                <span class="lang__names"><b dir="auto" lang="he">עברית</b><span data-t="Hebrew">Hebrew</span></span>
+              </button>
+          </div>
+        </div>
+      </div>
+      <button class="theme-btn" id="theme-btn" type="button" aria-label="Switch to dark theme" title="Dark theme"><svg class="i " width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"></path></svg></button>
+      <a class="credit" href="https://x.com/DilumSanjaya" target="_blank" rel="noopener" data-t-title="Dilum Sanjaya on X" title="Dilum Sanjaya on X">
+        <span class="credit__x" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24"><path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"></path></svg></span>
+        <span class="credit__text"><small data-t="designed by">designed by</small><b><span>@DilumSanjaya</span></b></span>
+      </a>
+    </header>
+
+    <div class="body">
+      <aside class="sidebar" id="sidebar" data-t-aria="Course" aria-label="Course">
+        <nav class="drawer-nav">
+          <button class="nav__item btn-pop is-active" type="button" data-nav="learn"><svg class="i " width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v16"></path><path d="M20.001 19A2 2 0 0022 17V5a2 2 0 00-1.999-2L16 3.002A5 5 0 0012 5a5 5 0 00-4-2H4a2 2 0 00-2 2v12a2 2 0 001.999 2H8a5 5 0 014 2 5 5 0 014-2z"></path></svg><span data-t="Learn">Learn</span></button><button class="nav__item " type="button" data-nav="practice"><svg class="i " width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"></path><circle cx="12" cy="12" r="3"></circle></svg><span data-t="Practice">Practice</span></button><button class="nav__item " type="button" data-nav="blueprints"><svg class="i " width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"></rect><path d="M10 4v4"></path><path d="M2 8h20"></path><path d="M6 4v4"></path></svg><span data-t="Blueprints">Blueprints</span></button><button class="nav__item " type="button" data-nav="cheatsheets"><svg class="i " width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"></rect><path d="M13.5 3.5h5.5a1.5 1.5 0 0 1 1.5 1.5v5.5"></path><path d="M3.5 13.5v5.5a1.5 1.5 0 0 0 1.5 1.5h5.5"></path><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"></rect></svg><span data-t="Cheatsheets">Cheatsheets</span></button>
+        </nav>
+        <div class="tree-root">
+          <svg width="22" height="18" viewBox="0 0 20 16" aria-hidden="true"><path d="M1 3a2 2 0 0 1 2-2h4.3l2 2.2H17a2 2 0 0 1 2 2V13a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2Z" fill="currentColor"></path></svg>
+          <span data-t="Course">Course</span>
+          <span class="tree-root__meta" data-t="{n} lessons" data-n="40">40 lessons</span>
+          <button class="drawer-close" id="drawer-close" type="button" data-t-aria="Close the course menu" aria-label="Close the course menu"><svg class="i " width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg></button>
+        </div>
+        <nav class="course" id="course">
+      <section class="mod is-open" data-mod="foundations">
+        <button class="mod__head" data-mod="foundations" aria-expanded="true">
+          <svg class="i mod__chev" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>
+          
+  <svg class="folder folder--sand" width="20" height="16" viewBox="0 0 20 16" aria-hidden="true">
+    <path d="M1.2 3.2A2 2 0 0 1 3.2 1.2h4.1l2 2.2h7.5a2 2 0 0 1 2 2v8.4a2 2 0 0 1-2 2H3.2a2 2 0 0 1-2-2Z"></path>
+    <path class="folder__lip" d="M1.2 6.2h17.6"></path>
+  </svg>
+          <span class="mod__title" title="Foundations">01. Foundations</span>
+          <span class="mod__count">0/3</span>
+        </button>
+        <div class="mod__body"><div class="mod__clip">
+          <ul class="mod__lessons">
+            <li class="lesson is-current" data-lesson="request-lifecycle" data-done="false">
+                  <a href="https://designed-to-scale.vercel.app/?utm_source=sp_auto_dm&amp;fbclid=PAVERFWAWGbCFleHRuA2FlbQIxMABwZG9mAmZkaWQWUTxCpzdPxeZQpw--fmnlrIoYnL9cQ3NydGMGYXBwX2lkDzEyNDAyNDU3NDI4NzQxNAABp87NCNmVoHFFJ24RyebII82o2LFYnC5GlCWxBloOghdcoie7ZLyTE75WPoeS_aem_sLhouhBfm6ABJxLIfKNfcQ#/request-lifecycle/1" class="btn-pop"><span class="lesson__markbox"><svg class="i lesson__mark" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path></svg></span><span class="lesson__title" title="How a Request Travels">How a Request Travels</span></a>
+                </li><li class="lesson" data-lesson="latency-throughput" data-done="false">
+                  <a href="https://designed-to-scale.vercel.app/?utm_source=sp_auto_dm&amp;fbclid=PAVERFWAWGbCFleHRuA2FlbQIxMABwZG9mAmZkaWQWUTxCpzdPxeZQpw--fmnlrIoYnL9cQ3NydGMGYXBwX2lkDzEyNDAyNDU3NDI4NzQxNAABp87NCNmVoHFFJ24RyebII82o2LFYnC5GlCWxBloOghdcoie7ZLyTE75WPoeS_aem_sLhouhBfm6ABJxLIfKNfcQ#/latency-throughput/1" class=""><span class="lesson__markbox"><svg class="i lesson__mark" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path></svg></span><span class="lesson__title" title="Latency &amp; Throughput">Latency &amp; Throughput</span></a>
+                </li><li class="lesson " data-lesson="napkin-math" data-done="false">
+                  <a href="https://designed-to-scale.vercel.app/?utm_source=sp_auto_dm&amp;fbclid=PAVERFWAWGbCFleHRuA2FlbQIxMABwZG9mAmZkaWQWUTxCpzdPxeZQpw--fmnlrIoYnL9cQ3NydGMGYXBwX2lkDzEyNDAyNDU3NDI4NzQxNAABp87NCNmVoHFFJ24RyebII82o2LFYnC5GlCWxBloOghdcoie7ZLyTE75WPoeS_aem_sLhouhBfm6ABJxLIfKNfcQ#/napkin-math/1"><span class="lesson__markbox"><svg class="i lesson__mark" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path></svg></span><span class="lesson__title" title="Napkin Math">Napkin Math</span></a>
+                </li>
+          </ul>
+        </div></div>
+      </section>
+      <section class="mod" data-mod="scaling">
+        <button class="mod__head" data-mod="scaling" aria-expanded="false">
+          <svg class="i mod__chev" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>
+          
+  <svg class="folder folder--green" width="20" height="16" viewBox="0 0 20 16" aria-hidden="true">
+    <path d="M1.2 3.2A2 2 0 0 1 3.2 1.2h4.1l2 2.2h7.5a2 2 0 0 1 2 2v8.4a2 2 0 0 1-2 2H3.2a2 2 0 0 1-2-2Z"></path>
+    <path class="folder__lip" d="M1.2 6.2h17.6"></path>
+  </svg>
+          <span class="mod__title" title="Scaling">02. Scaling</span>
+          <span class="mod__count">0/5</span>
+        </button>
+        <div class="mod__body"><div class="mod__clip">
+          <ul class="mod__lessons">
+            <li class="lesson " data-lesson="vertical-horizontal" data-done="false">
+                  <a href="https://designed-to-scale.vercel.app/?utm_source=sp_auto_dm&amp;fbclid=PAVERFWAWGbCFleHRuA2FlbQIxMABwZG9mAmZkaWQWUTxCpzdPxeZQpw--fmnlrIoYnL9cQ3NydGMGYXBwX2lkDzEyNDAyNDU3NDI4NzQxNAABp87NCNmVoHFFJ24RyebII82o2LFYnC5GlCWxBloOghdcoie7ZLyTE75WPoeS_aem_sLhouhBfm6ABJxLIfKNfcQ#/vertical-horizontal/1"><span class="lesson__markbox"><svg class="i lesson__mark" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path></svg></span><span class="lesson__title" title="Vertical vs Horizontal">Vertical vs Horizontal</span></a>
+                </li><li class="lesson " data-lesson="load-balancing" data-done="false">
+                  <a href="https://designed-to-scale.vercel.app/?utm_source=sp_auto_dm&amp;fbclid=PAVERFWAWGbCFleHRuA2FlbQIxMABwZG9mAmZkaWQWUTxCpzdPxeZQpw--fmnlrIoYnL9cQ3NydGMGYXBwX2lkDzEyNDAyNDU3NDI4NzQxNAABp87NCNmVoHFFJ24RyebII82o2LFYnC5GlCWxBloOghdcoie7ZLyTE75WPoeS_aem_sLhouhBfm6ABJxLIfKNfcQ#/load-balancing/1"><span class="lesson__markbox"><svg class="i lesson__mark" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path></svg></span><span class="lesson__title" title="Load Balancing">Load Balancing</span></a>
+                </li><li class="lesson " data-lesson="stateless" data-done="false">
+                  <a href="https://designed-to-scale.vercel.app/?utm_source=sp_auto_dm&amp;fbclid=PAVERFWAWGbCFleHRuA2FlbQIxMABwZG9mAmZkaWQWUTxCpzdPxeZQpw--fmnlrIoYnL9cQ3NydGMGYXBwX2lkDzEyNDAyNDU3NDI4NzQxNAABp87NCNmVoHFFJ24RyebII82o2LFYnC5GlCWxBloOghdcoie7ZLyTE75WPoeS_aem_sLhouhBfm6ABJxLIfKNfcQ#/stateless/1"><span class="lesson__markbox"><svg class="i lesson__mark" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path></svg></span><span class="lesson__title" title="Stateless Services">Stateless Services</span></a>
+                </li><li class="lesson " data-lesson="caching" data-done="false">
+                  <a href="https://designed-to-scale.vercel.app/?utm_source=sp_auto_dm&amp;fbclid=PAVERFWAWGbCFleHRuA2FlbQIxMABwZG9mAmZkaWQWUTxCpzdPxeZQpw--fmnlrIoYnL9cQ3NydGMGYXBwX2lkDzEyNDAyNDU3NDI4NzQxNAABp87NCNmVoHFFJ24RyebII82o2LFYnC5GlCWxBloOghdcoie7ZLyTE75WPoeS_aem_sLhouhBfm6ABJxLIfKNfcQ#/caching/1"><span class="lesson__markbox"><svg class="i lesson__mark" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path></svg></span><span class="lesson__title" title="Caching">Caching</span></a>
+                </li><li class="lesson " data-lesson="cdn" data-done="false">
+                  <a href="https://designed-to-scale.vercel.app/?utm_source=sp_auto_dm&amp;fbclid=PAVERFWAWGbCFleHRuA2FlbQIxMABwZG9mAmZkaWQWUTxCpzdPxeZQpw--fmnlrIoYnL9cQ3NydGMGYXBwX2lkDzEyNDAyNDU3NDI4NzQxNAABp87NCNmVoHFFJ24RyebII82o2LFYnC5GlCWxBloOghdcoie7ZLyTE75WPoeS_aem_sLhouhBfm6ABJxLIfKNfcQ#/cdn/1"><span class="lesson__markbox"><svg class="i lesson__mark" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path></svg></span><span class="lesson__title" title="Content Delivery">Content Delivery</span></a>
+                </li>
+          </ul>
+        </div></div>
+      </section>
+      <section class="mod" data-mod="data">
+        <button class="mod__head" data-mod="data" aria-expanded="false">
+          <svg class="i mod__chev" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>
+          
+  <svg class="folder folder--violet" width="20" height="16" viewBox="0 0 20 16" aria-hidden="true">
+    <path d="M1.2 3.2A2 2 0 0 1 3.2 1.2h4.1l2 2.2h7.5a2 2 0 0 1 2 2v8.4a2 2 0 0 1-2 2H3.2a2 2 0 0 1-2-2Z"></path>
+    <path class="folder__lip" d="M1.2 6.2h17.6"></path>
+  </svg>
+          <span class="mod__title" title="Data &amp; Storage">03. Data &amp; Storage</span>
+          <span class="mod__count">0/11</span>
+        </button>
+        <div class="mod__body"><div class="mod__clip">
+          <ul class="mod__lessons">
+            <li class="lesson " data-lesson="sql-nosql" data-done="false">
+                  <a href="https://designed-to-scale.vercel.app/?utm_source=sp_auto_dm&amp;fbclid=PAVERFWAWGbCFleHRuA2FlbQIxMABwZG9mAmZkaWQWUTxCpzdPxeZQpw--fmnlrIoYnL9cQ3NydGMGYXBwX2lkDzEyNDAyNDU3NDI4NzQxNAABp87NCNmVoHFFJ24RyebII82o2LFYnC5GlCWxBloOghdcoie7ZLyTE75WPoeS_aem_sLhouhBfm6ABJxLIfKNfcQ#/sql-nosql/1"><span class="lesson__markbox"><svg class="i lesson__mark" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path></svg></span><span class="lesson__title" title="SQL vs NoSQL">SQL vs NoSQL</span></a>
+                </li><li class="lesson " data-lesson="indexes" data-done="false">
+                  <a href="https://designed-to-scale.vercel.app/?utm_source=sp_auto_dm&amp;fbclid=PAVERFWAWGbCFleHRuA2FlbQIxMABwZG9mAmZkaWQWUTxCpzdPxeZQpw--fmnlrIoYnL9cQ3NydGMGYXBwX2lkDzEyNDAyNDU3NDI4NzQxNAABp87NCNmVoHFFJ24RyebII82o2LFYnC5GlCWxBloOghdcoie7ZLyTE75WPoeS_aem_sLhouhBfm6ABJxLIfKNfcQ#/indexes/1"><span class="lesson__markbox"><svg class="i lesson__mark" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path></svg></span><span class="lesson__title" title="Indexes">Indexes</span></a>
+                </li><li class="lesson " data-lesson="storage-engines" data-done="false">
+                  <a href="https://designed-to-scale.vercel.app/?utm_source=sp_auto_dm&amp;fbclid=PAVERFWAWGbCFleHRuA2FlbQIxMABwZG9mAmZkaWQWUTxCpzdPxeZQpw--fmnlrIoYnL9cQ3NydGMGYXBwX2lkDzEyNDAyNDU3NDI4NzQxNAABp87NCNmVoHFFJ24RyebII82o2LFYnC5GlCWxBloOghdcoie7ZLyTE75WPoeS_aem_sLhouhBfm6ABJxLIfKNfcQ#/storage-engines/1"><span class="lesson__markbox"><svg class="i lesson__mark" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path></svg></span><span class="lesson__title" title="Storage Engines">Storage Engines</span></a>
+                </li><li class="lesson " data-lesson="replication" data-done="false">
+                  <a href="https://designed-to-scale.vercel.app/?utm_source=sp_auto_dm&amp;fbclid=PAVERFWAWGbCFleHRuA2FlbQIxMABwZG9mAmZkaWQWUTxCpzdPxeZQpw--fmnlrIoYnL9cQ3NydGMGYXBwX2lkDzEyNDAyNDU3NDI4NzQxNAABp87NCNmVoHFFJ24RyebII82o2LFYnC5GlCWxBloOghdcoie7ZLyTE75WPoeS_aem_sLhouhBfm6ABJxLIfKNfcQ#/replication/1"><span class="lesson__markbox"><svg class="i lesson__mark" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path></svg></span><span class="lesson__title" title="Replication">Replication</span></a>
+                </li><li class="lesson " data-lesson="sharding" data-done="false">
+                  <a href="https://designed-to-scale.vercel.app/?utm_source=sp_auto_dm&amp;fbclid=PAVERFWAWGbCFleHRuA2FlbQIxMABwZG9mAmZkaWQWUTxCpzdPxeZQpw--fmnlrIoYnL9cQ3NydGMGYXBwX2lkDzEyNDAyNDU3NDI4NzQxNAABp87NCNmVoHFFJ24RyebII82o2LFYnC5GlCWxBloOghdcoie7ZLyTE75WPoeS_aem_sLhouhBfm6ABJxLIfKNfcQ#/sharding/1"><span class="lesson__markbox"><svg class="i lesson__mark" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path></svg></span><span class="lesson__title" title="Sharding">Sharding</span></a>
+                </li><li class="lesson " data-lesson="consistent-hashing" data-done="false">
+                  <a href="https://designed-to-scale.vercel.app/?utm_source=sp_auto_dm&amp;fbclid=PAVERFWAWGbCFleHRuA2FlbQIxMABwZG9mAmZkaWQWUTxCpzdPxeZQpw--fmnlrIoYnL9cQ3NydGMGYXBwX2lkDzEyNDAyNDU3NDI4NzQxNAABp87NCNmVoHFFJ24RyebII82o2LFYnC5GlCWxBloOghdcoie7ZLyTE75WPoeS_aem_sLhouhBfm6ABJxLIfKNfcQ#/consistent-hashing/1"><span class="lesson__markbox"><svg class="i lesson__mark" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path></svg></span><span class="lesson__title" title="Consistent Hashing">Consistent Hashing</span></a>
+                </li><li class="lesson " data-lesson="unique-ids" data-done="false">
+                  <a href="https://designed-to-scale.vercel.app/?utm_source=sp_auto_dm&amp;fbclid=PAVERFWAWGbCFleHRuA2FlbQIxMABwZG9mAmZkaWQWUTxCpzdPxeZQpw--fmnlrIoYnL9cQ3NydGMGYXBwX2lkDzEyNDAyNDU3NDI4NzQxNAABp87NCNmVoHFFJ24RyebII82o2LFYnC5GlCWxBloOghdcoie7ZLyTE75WPoeS_aem_sLhouhBfm6ABJxLIfKNfcQ#/unique-ids/1"><span class="lesson__markbox"><svg class="i lesson__mark" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path></svg></span><span class="lesson__title" title="Unique IDs at Scale">Unique IDs at Scale</span></a>
+                </li><li class="lesson " data-lesson="cap" data-done="false">
+                  <a href="https://designed-to-scale.vercel.app/?utm_source=sp_auto_dm&amp;fbclid=PAVERFWAWGbCFleHRuA2FlbQIxMABwZG9mAmZkaWQWUTxCpzdPxeZQpw--fmnlrIoYnL9cQ3NydGMGYXBwX2lkDzEyNDAyNDU3NDI4NzQxNAABp87NCNmVoHFFJ24RyebII82o2LFYnC5GlCWxBloOghdcoie7ZLyTE75WPoeS_aem_sLhouhBfm6ABJxLIfKNfcQ#/cap/1"><span class="lesson__markbox"><svg class="i lesson__mark" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path></svg></span><span class="lesson__title" title="CAP &amp; Consistency">CAP &amp; Consistency</span></a>
+                </li><li class="lesson " data-lesson="consensus" data-done="false">
+                  <a href="https://designed-to-scale.vercel.app/?utm_source=sp_auto_dm&amp;fbclid=PAVERFWAWGbCFleHRuA2FlbQIxMABwZG9mAmZkaWQWUTxCpzdPxeZQpw--fmnlrIoYnL9cQ3NydGMGYXBwX2lkDzEyNDAyNDU3NDI4NzQxNAABp87NCNmVoHFFJ24RyebII82o2LFYnC5GlCWxBloOghdcoie7ZLyTE75WPoeS_aem_sLhouhBfm6ABJxLIfKNfcQ#/consensus/1"><span class="lesson__markbox"><svg class="i lesson__mark" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path></svg></span><span class="lesson__title" title="Consensus &amp; Leaders">Consensus &amp; Leaders</span></a>
+                </li><li class="lesson " data-lesson="transactions" data-done="false">
+                  <a href="https://designed-to-scale.vercel.app/?utm_source=sp_auto_dm&amp;fbclid=PAVERFWAWGbCFleHRuA2FlbQIxMABwZG9mAmZkaWQWUTxCpzdPxeZQpw--fmnlrIoYnL9cQ3NydGMGYXBwX2lkDzEyNDAyNDU3NDI4NzQxNAABp87NCNmVoHFFJ24RyebII82o2LFYnC5GlCWxBloOghdcoie7ZLyTE75WPoeS_aem_sLhouhBfm6ABJxLIfKNfcQ#/transactions/1"><span class="lesson__markbox"><svg class="i lesson__mark" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path></svg></span><span class="lesson__title" title="Transactions &amp; Isolation">Transactions &amp; Isolation</span></a>
+                </li><li class="lesson " data-lesson="files" data-done="false">
+                  <a href="https://designed-to-scale.vercel.app/?utm_source=sp_auto_dm&amp;fbclid=PAVERFWAWGbCFleHRuA2FlbQIxMABwZG9mAmZkaWQWUTxCpzdPxeZQpw--fmnlrIoYnL9cQ3NydGMGYXBwX2lkDzEyNDAyNDU3NDI4NzQxNAABp87NCNmVoHFFJ24RyebII82o2LFYnC5GlCWxBloOghdcoie7ZLyTE75WPoeS_aem_sLhouhBfm6ABJxLIfKNfcQ#/files/1"><span class="lesson__markbox"><svg class="i lesson__mark" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path></svg></span><span class="lesson__title" title="Files &amp; Media">Files &amp; Media</span></a>
+                </li>
+          </ul>
+        </div></div>
+      </section>
+      <section class="mod" data-mod="communication">
+        <button class="mod__head" data-mod="communication" aria-expanded="false">
+          <svg class="i mod__chev" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>
+          
+  <svg class="folder folder--orange" width="20" height="16" viewBox="0 0 20 16" aria-hidden="true">
+    <path d="M1.2 3.2A2 2 0 0 1 3.2 1.2h4.1l2 2.2h7.5a2 2 0 0 1 2 2v8.4a2 2 0 0 1-2 2H3.2a2 2 0 0 1-2-2Z"></path>
+    <path class="folder__lip" d="M1.2 6.2h17.6"></path>
+  </svg>
+          <span class="mod__title" title="Communication">04. Communication</span>
+          <span class="mod__count">0/4</span>
+        </button>
+        <div class="mod__body"><div class="mod__clip">
+          <ul class="mod__lessons">
+            <li class="lesson " data-lesson="apis" data-done="false">
+                  <a href="https://designed-to-scale.vercel.app/?utm_source=sp_auto_dm&amp;fbclid=PAVERFWAWGbCFleHRuA2FlbQIxMABwZG9mAmZkaWQWUTxCpzdPxeZQpw--fmnlrIoYnL9cQ3NydGMGYXBwX2lkDzEyNDAyNDU3NDI4NzQxNAABp87NCNmVoHFFJ24RyebII82o2LFYnC5GlCWxBloOghdcoie7ZLyTE75WPoeS_aem_sLhouhBfm6ABJxLIfKNfcQ#/apis/1"><span class="lesson__markbox"><svg class="i lesson__mark" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path></svg></span><span class="lesson__title" title="REST, RPC &amp; GraphQL">REST, RPC &amp; GraphQL</span></a>
+                </li><li class="lesson " data-lesson="queues" data-done="false">
+                  <a href="https://designed-to-scale.vercel.app/?utm_source=sp_auto_dm&amp;fbclid=PAVERFWAWGbCFleHRuA2FlbQIxMABwZG9mAmZkaWQWUTxCpzdPxeZQpw--fmnlrIoYnL9cQ3NydGMGYXBwX2lkDzEyNDAyNDU3NDI4NzQxNAABp87NCNmVoHFFJ24RyebII82o2LFYnC5GlCWxBloOghdcoie7ZLyTE75WPoeS_aem_sLhouhBfm6ABJxLIfKNfcQ#/queues/1"><span class="lesson__markbox"><svg class="i lesson__mark" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path></svg></span><span class="lesson__title" title="Message Queues">Message Queues</span></a>
+                </li><li class="lesson " data-lesson="pubsub" data-done="false">
+                  <a href="https://designed-to-scale.vercel.app/?utm_source=sp_auto_dm&amp;fbclid=PAVERFWAWGbCFleHRuA2FlbQIxMABwZG9mAmZkaWQWUTxCpzdPxeZQpw--fmnlrIoYnL9cQ3NydGMGYXBwX2lkDzEyNDAyNDU3NDI4NzQxNAABp87NCNmVoHFFJ24RyebII82o2LFYnC5GlCWxBloOghdcoie7ZLyTE75WPoeS_aem_sLhouhBfm6ABJxLIfKNfcQ#/pubsub/1"><span class="lesson__markbox"><svg class="i lesson__mark" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path></svg></span><span class="lesson__title" title="Pub/Sub &amp; Events">Pub/Sub &amp; Events</span></a>
+                </li><li class="lesson " data-lesson="realtime" data-done="false">
+                  <a href="https://designed-to-scale.vercel.app/?utm_source=sp_auto_dm&amp;fbclid=PAVERFWAWGbCFleHRuA2FlbQIxMABwZG9mAmZkaWQWUTxCpzdPxeZQpw--fmnlrIoYnL9cQ3NydGMGYXBwX2lkDzEyNDAyNDU3NDI4NzQxNAABp87NCNmVoHFFJ24RyebII82o2LFYnC5GlCWxBloOghdcoie7ZLyTE75WPoeS_aem_sLhouhBfm6ABJxLIfKNfcQ#/realtime/1"><span class="lesson__markbox"><svg class="i lesson__mark" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path></svg></span><span class="lesson__title" title="Real-time Updates">Real-time Updates</span></a>
+                </li>
+          </ul>
+        </div></div>
+      </section>
+      <section class="mod" data-mod="reliability">
+        <button class="mod__head" data-mod="reliability" aria-expanded="false">
+          <svg class="i mod__chev" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>
+          
+  <svg class="folder folder--blue" width="20" height="16" viewBox="0 0 20 16" aria-hidden="true">
+    <path d="M1.2 3.2A2 2 0 0 1 3.2 1.2h4.1l2 2.2h7.5a2 2 0 0 1 2 2v8.4a2 2 0 0 1-2 2H3.2a2 2 0 0 1-2-2Z"></path>
+    <path class="folder__lip" d="M1.2 6.2h17.6"></path>
+  </svg>
+          <span class="mod__title" title="Reliability">05. Reliability</span>
+          <span class="mod__count">0/4</span>
+        </button>
+        <div class="mod__body"><div class="mod__clip">
+          <ul class="mod__lessons">
+            <li class="lesson " data-lesson="redundancy" data-done="false">
+                  <a href="https://designed-to-scale.vercel.app/?utm_source=sp_auto_dm&amp;fbclid=PAVERFWAWGbCFleHRuA2FlbQIxMABwZG9mAmZkaWQWUTxCpzdPxeZQpw--fmnlrIoYnL9cQ3NydGMGYXBwX2lkDzEyNDAyNDU3NDI4NzQxNAABp87NCNmVoHFFJ24RyebII82o2LFYnC5GlCWxBloOghdcoie7ZLyTE75WPoeS_aem_sLhouhBfm6ABJxLIfKNfcQ#/redundancy/1"><span class="lesson__markbox"><svg class="i lesson__mark" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path></svg></span><span class="lesson__title" title="Redundancy &amp; Failover">Redundancy &amp; Failover</span></a>
+                </li><li class="lesson " data-lesson="rate-limiting" data-done="false">
+                  <a href="https://designed-to-scale.vercel.app/?utm_source=sp_auto_dm&amp;fbclid=PAVERFWAWGbCFleHRuA2FlbQIxMABwZG9mAmZkaWQWUTxCpzdPxeZQpw--fmnlrIoYnL9cQ3NydGMGYXBwX2lkDzEyNDAyNDU3NDI4NzQxNAABp87NCNmVoHFFJ24RyebII82o2LFYnC5GlCWxBloOghdcoie7ZLyTE75WPoeS_aem_sLhouhBfm6ABJxLIfKNfcQ#/rate-limiting/1"><span class="lesson__markbox"><svg class="i lesson__mark" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path></svg></span><span class="lesson__title" title="Rate Limiting">Rate Limiting</span></a>
+                </li><li class="lesson " data-lesson="timeouts-retries" data-done="false">
+                  <a href="https://designed-to-scale.vercel.app/?utm_source=sp_auto_dm&amp;fbclid=PAVERFWAWGbCFleHRuA2FlbQIxMABwZG9mAmZkaWQWUTxCpzdPxeZQpw--fmnlrIoYnL9cQ3NydGMGYXBwX2lkDzEyNDAyNDU3NDI4NzQxNAABp87NCNmVoHFFJ24RyebII82o2LFYnC5GlCWxBloOghdcoie7ZLyTE75WPoeS_aem_sLhouhBfm6ABJxLIfKNfcQ#/timeouts-retries/1"><span class="lesson__markbox"><svg class="i lesson__mark" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path></svg></span><span class="lesson__title" title="Timeouts &amp; Retries">Timeouts &amp; Retries</span></a>
+                </li><li class="lesson " data-lesson="observability" data-done="false">
+                  <a href="https://designed-to-scale.vercel.app/?utm_source=sp_auto_dm&amp;fbclid=PAVERFWAWGbCFleHRuA2FlbQIxMABwZG9mAmZkaWQWUTxCpzdPxeZQpw--fmnlrIoYnL9cQ3NydGMGYXBwX2lkDzEyNDAyNDU3NDI4NzQxNAABp87NCNmVoHFFJ24RyebII82o2LFYnC5GlCWxBloOghdcoie7ZLyTE75WPoeS_aem_sLhouhBfm6ABJxLIfKNfcQ#/observability/1"><span class="lesson__markbox"><svg class="i lesson__mark" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path></svg></span><span class="lesson__title" title="Observability">Observability</span></a>
+                </li>
+          </ul>
+        </div></div>
+      </section>
+      <section class="mod" data-mod="architecture">
+        <button class="mod__head" data-mod="architecture" aria-expanded="false">
+          <svg class="i mod__chev" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>
+          
+  <svg class="folder folder--teal" width="20" height="16" viewBox="0 0 20 16" aria-hidden="true">
+    <path d="M1.2 3.2A2 2 0 0 1 3.2 1.2h4.1l2 2.2h7.5a2 2 0 0 1 2 2v8.4a2 2 0 0 1-2 2H3.2a2 2 0 0 1-2-2Z"></path>
+    <path class="folder__lip" d="M1.2 6.2h17.6"></path>
+  </svg>
+          <span class="mod__title" title="Architecture">06. Architecture</span>
+          <span class="mod__count">0/4</span>
+        </button>
+        <div class="mod__body"><div class="mod__clip">
+          <ul class="mod__lessons">
+            <li class="lesson " data-lesson="microservices" data-done="false">
+                  <a href="https://designed-to-scale.vercel.app/?utm_source=sp_auto_dm&amp;fbclid=PAVERFWAWGbCFleHRuA2FlbQIxMABwZG9mAmZkaWQWUTxCpzdPxeZQpw--fmnlrIoYnL9cQ3NydGMGYXBwX2lkDzEyNDAyNDU3NDI4NzQxNAABp87NCNmVoHFFJ24RyebII82o2LFYnC5GlCWxBloOghdcoie7ZLyTE75WPoeS_aem_sLhouhBfm6ABJxLIfKNfcQ#/microservices/1"><span class="lesson__markbox"><svg class="i lesson__mark" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path></svg></span><span class="lesson__title" title="Monolith vs Microservices">Monolith vs Microservices</span></a>
+                </li><li class="lesson " data-lesson="service-discovery" data-done="false">
+                  <a href="https://designed-to-scale.vercel.app/?utm_source=sp_auto_dm&amp;fbclid=PAVERFWAWGbCFleHRuA2FlbQIxMABwZG9mAmZkaWQWUTxCpzdPxeZQpw--fmnlrIoYnL9cQ3NydGMGYXBwX2lkDzEyNDAyNDU3NDI4NzQxNAABp87NCNmVoHFFJ24RyebII82o2LFYnC5GlCWxBloOghdcoie7ZLyTE75WPoeS_aem_sLhouhBfm6ABJxLIfKNfcQ#/service-discovery/1"><span class="lesson__markbox"><svg class="i lesson__mark" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path></svg></span><span class="lesson__title" title="Service Discovery">Service Discovery</span></a>
+                </li><li class="lesson " data-lesson="sagas" data-done="false">
+                  <a href="https://designed-to-scale.vercel.app/?utm_source=sp_auto_dm&amp;fbclid=PAVERFWAWGbCFleHRuA2FlbQIxMABwZG9mAmZkaWQWUTxCpzdPxeZQpw--fmnlrIoYnL9cQ3NydGMGYXBwX2lkDzEyNDAyNDU3NDI4NzQxNAABp87NCNmVoHFFJ24RyebII82o2LFYnC5GlCWxBloOghdcoie7ZLyTE75WPoeS_aem_sLhouhBfm6ABJxLIfKNfcQ#/sagas/1"><span class="lesson__markbox"><svg class="i lesson__mark" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path></svg></span><span class="lesson__title" title="Sagas &amp; Distributed Tx">Sagas &amp; Distributed Tx</span></a>
+                </li><li class="lesson " data-lesson="batch-stream" data-done="false">
+                  <a href="https://designed-to-scale.vercel.app/?utm_source=sp_auto_dm&amp;fbclid=PAVERFWAWGbCFleHRuA2FlbQIxMABwZG9mAmZkaWQWUTxCpzdPxeZQpw--fmnlrIoYnL9cQ3NydGMGYXBwX2lkDzEyNDAyNDU3NDI4NzQxNAABp87NCNmVoHFFJ24RyebII82o2LFYnC5GlCWxBloOghdcoie7ZLyTE75WPoeS_aem_sLhouhBfm6ABJxLIfKNfcQ#/batch-stream/1"><span class="lesson__markbox"><svg class="i lesson__mark" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path></svg></span><span class="lesson__title" title="Batch &amp; Stream Processing">Batch &amp; Stream Processing</span></a>
+                </li>
+          </ul>
+        </div></div>
+      </section>
+      <section class="mod" data-mod="security">
+        <button class="mod__head" data-mod="security" aria-expanded="false">
+          <svg class="i mod__chev" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>
+          
+  <svg class="folder folder--rose" width="20" height="16" viewBox="0 0 20 16" aria-hidden="true">
+    <path d="M1.2 3.2A2 2 0 0 1 3.2 1.2h4.1l2 2.2h7.5a2 2 0 0 1 2 2v8.4a2 2 0 0 1-2 2H3.2a2 2 0 0 1-2-2Z"></path>
+    <path class="folder__lip" d="M1.2 6.2h17.6"></path>
+  </svg>
+          <span class="mod__title" title="Security">07. Security</span>
+          <span class="mod__count">0/3</span>
+        </button>
+        <div class="mod__body"><div class="mod__clip">
+          <ul class="mod__lessons">
+            <li class="lesson " data-lesson="authentication" data-done="false">
+                  <a href="https://designed-to-scale.vercel.app/?utm_source=sp_auto_dm&amp;fbclid=PAVERFWAWGbCFleHRuA2FlbQIxMABwZG9mAmZkaWQWUTxCpzdPxeZQpw--fmnlrIoYnL9cQ3NydGMGYXBwX2lkDzEyNDAyNDU3NDI4NzQxNAABp87NCNmVoHFFJ24RyebII82o2LFYnC5GlCWxBloOghdcoie7ZLyTE75WPoeS_aem_sLhouhBfm6ABJxLIfKNfcQ#/authentication/1"><span class="lesson__markbox"><svg class="i lesson__mark" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path></svg></span><span class="lesson__title" title="Authentication">Authentication</span></a>
+                </li><li class="lesson " data-lesson="authorization" data-done="false">
+                  <a href="https://designed-to-scale.vercel.app/?utm_source=sp_auto_dm&amp;fbclid=PAVERFWAWGbCFleHRuA2FlbQIxMABwZG9mAmZkaWQWUTxCpzdPxeZQpw--fmnlrIoYnL9cQ3NydGMGYXBwX2lkDzEyNDAyNDU3NDI4NzQxNAABp87NCNmVoHFFJ24RyebII82o2LFYnC5GlCWxBloOghdcoie7ZLyTE75WPoeS_aem_sLhouhBfm6ABJxLIfKNfcQ#/authorization/1"><span class="lesson__markbox"><svg class="i lesson__mark" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path></svg></span><span class="lesson__title" title="Authorization">Authorization</span></a>
+                </li><li class="lesson " data-lesson="encryption" data-done="false">
+                  <a href="https://designed-to-scale.vercel.app/?utm_source=sp_auto_dm&amp;fbclid=PAVERFWAWGbCFleHRuA2FlbQIxMABwZG9mAmZkaWQWUTxCpzdPxeZQpw--fmnlrIoYnL9cQ3NydGMGYXBwX2lkDzEyNDAyNDU3NDI4NzQxNAABp87NCNmVoHFFJ24RyebII82o2LFYnC5GlCWxBloOghdcoie7ZLyTE75WPoeS_aem_sLhouhBfm6ABJxLIfKNfcQ#/encryption/1"><span class="lesson__markbox"><svg class="i lesson__mark" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path></svg></span><span class="lesson__title" title="Encryption &amp; Secrets">Encryption &amp; Secrets</span></a>
+                </li>
+          </ul>
+        </div></div>
+      </section>
+      <section class="mod" data-mod="shipping">
+        <button class="mod__head" data-mod="shipping" aria-expanded="false">
+          <svg class="i mod__chev" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>
+          
+  <svg class="folder folder--olive" width="20" height="16" viewBox="0 0 20 16" aria-hidden="true">
+    <path d="M1.2 3.2A2 2 0 0 1 3.2 1.2h4.1l2 2.2h7.5a2 2 0 0 1 2 2v8.4a2 2 0 0 1-2 2H3.2a2 2 0 0 1-2-2Z"></path>
+    <path class="folder__lip" d="M1.2 6.2h17.6"></path>
+  </svg>
+          <span class="mod__title" title="Shipping">08. Shipping</span>
+          <span class="mod__count">0/2</span>
+        </button>
+        <div class="mod__body"><div class="mod__clip">
+          <ul class="mod__lessons">
+            <li class="lesson " data-lesson="testing" data-done="false">
+                  <a href="https://designed-to-scale.vercel.app/?utm_source=sp_auto_dm&amp;fbclid=PAVERFWAWGbCFleHRuA2FlbQIxMABwZG9mAmZkaWQWUTxCpzdPxeZQpw--fmnlrIoYnL9cQ3NydGMGYXBwX2lkDzEyNDAyNDU3NDI4NzQxNAABp87NCNmVoHFFJ24RyebII82o2LFYnC5GlCWxBloOghdcoie7ZLyTE75WPoeS_aem_sLhouhBfm6ABJxLIfKNfcQ#/testing/1"><span class="lesson__markbox"><svg class="i lesson__mark" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path></svg></span><span class="lesson__title" title="Testing">Testing</span></a>
+                </li><li class="lesson " data-lesson="cicd" data-done="false">
+                  <a href="https://designed-to-scale.vercel.app/?utm_source=sp_auto_dm&amp;fbclid=PAVERFWAWGbCFleHRuA2FlbQIxMABwZG9mAmZkaWQWUTxCpzdPxeZQpw--fmnlrIoYnL9cQ3NydGMGYXBwX2lkDzEyNDAyNDU3NDI4NzQxNAABp87NCNmVoHFFJ24RyebII82o2LFYnC5GlCWxBloOghdcoie7ZLyTE75WPoeS_aem_sLhouhBfm6ABJxLIfKNfcQ#/cicd/1"><span class="lesson__markbox"><svg class="i lesson__mark" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path></svg></span><span class="lesson__title" title="CI/CD &amp; Deployments">CI/CD &amp; Deployments</span></a>
+                </li>
+          </ul>
+        </div></div>
+      </section>
+      <section class="mod" data-mod="design">
+        <button class="mod__head" data-mod="design" aria-expanded="false">
+          <svg class="i mod__chev" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>
+          
+  <svg class="folder folder--slate" width="20" height="16" viewBox="0 0 20 16" aria-hidden="true">
+    <path d="M1.2 3.2A2 2 0 0 1 3.2 1.2h4.1l2 2.2h7.5a2 2 0 0 1 2 2v8.4a2 2 0 0 1-2 2H3.2a2 2 0 0 1-2-2Z"></path>
+    <path class="folder__lip" d="M1.2 6.2h17.6"></path>
+  </svg>
+          <span class="mod__title" title="Whole Systems">09. Whole Systems</span>
+          <span class="mod__count">0/4</span>
+        </button>
+        <div class="mod__body"><div class="mod__clip">
+          <ul class="mod__lessons">
+            <li class="lesson " data-lesson="hld-lld" data-done="false">
+                  <a href="https://designed-to-scale.vercel.app/?utm_source=sp_auto_dm&amp;fbclid=PAVERFWAWGbCFleHRuA2FlbQIxMABwZG9mAmZkaWQWUTxCpzdPxeZQpw--fmnlrIoYnL9cQ3NydGMGYXBwX2lkDzEyNDAyNDU3NDI4NzQxNAABp87NCNmVoHFFJ24RyebII82o2LFYnC5GlCWxBloOghdcoie7ZLyTE75WPoeS_aem_sLhouhBfm6ABJxLIfKNfcQ#/hld-lld/1"><span class="lesson__markbox"><svg class="i lesson__mark" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path></svg></span><span class="lesson__title" title="HLD &amp; LLD">HLD &amp; LLD</span></a>
+                </li><li class="lesson " data-lesson="design-url-shortener" data-done="false">
+                  <a href="https://designed-to-scale.vercel.app/?utm_source=sp_auto_dm&amp;fbclid=PAVERFWAWGbCFleHRuA2FlbQIxMABwZG9mAmZkaWQWUTxCpzdPxeZQpw--fmnlrIoYnL9cQ3NydGMGYXBwX2lkDzEyNDAyNDU3NDI4NzQxNAABp87NCNmVoHFFJ24RyebII82o2LFYnC5GlCWxBloOghdcoie7ZLyTE75WPoeS_aem_sLhouhBfm6ABJxLIfKNfcQ#/design-url-shortener/1"><span class="lesson__markbox"><svg class="i lesson__mark" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path></svg></span><span class="lesson__title" title="Design a URL Shortener">Design a URL Shortener</span></a>
+                </li><li class="lesson " data-lesson="design-news-feed" data-done="false">
+                  <a href="https://designed-to-scale.vercel.app/?utm_source=sp_auto_dm&amp;fbclid=PAVERFWAWGbCFleHRuA2FlbQIxMABwZG9mAmZkaWQWUTxCpzdPxeZQpw--fmnlrIoYnL9cQ3NydGMGYXBwX2lkDzEyNDAyNDU3NDI4NzQxNAABp87NCNmVoHFFJ24RyebII82o2LFYnC5GlCWxBloOghdcoie7ZLyTE75WPoeS_aem_sLhouhBfm6ABJxLIfKNfcQ#/design-news-feed/1"><span class="lesson__markbox"><svg class="i lesson__mark" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path></svg></span><span class="lesson__title" title="Design a News Feed">Design a News Feed</span></a>
+                </li><li class="lesson " data-lesson="design-chat" data-done="false">
+                  <a href="https://designed-to-scale.vercel.app/?utm_source=sp_auto_dm&amp;fbclid=PAVERFWAWGbCFleHRuA2FlbQIxMABwZG9mAmZkaWQWUTxCpzdPxeZQpw--fmnlrIoYnL9cQ3NydGMGYXBwX2lkDzEyNDAyNDU3NDI4NzQxNAABp87NCNmVoHFFJ24RyebII82o2LFYnC5GlCWxBloOghdcoie7ZLyTE75WPoeS_aem_sLhouhBfm6ABJxLIfKNfcQ#/design-chat/1"><span class="lesson__markbox"><svg class="i lesson__mark" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path></svg></span><span class="lesson__title" title="Design a Chat System">Design a Chat System</span></a>
+                </li>
+          </ul>
+        </div></div>
+      </section></nav>
+        <section class="card progress" id="progress">
+    <button class="progress__head" type="button" aria-expanded="false" aria-controls="progress-body">
+      <span class="eyebrow">Progress</span>
+      <span class="progress__pct">0 / 40</span>
+      <svg class="i progress__chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>
+    </button>
+    <div class="progress__body" id="progress-body"><div class="progress__clip">
+      <div class="bar"><span style="width: 2%;"></span></div>
+      <ul class="progress__list">
+        <li data-mod="foundations"><span class="check"><svg class="i " width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></span><span class="progress__label">Foundations</span><span class="progress__count">0/3</span></li><li data-mod="scaling"><span class="check"><svg class="i " width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></span><span class="progress__label">Scaling</span><span class="progress__count">0/5</span></li><li data-mod="data"><span class="check"><svg class="i " width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></span><span class="progress__label">Data &amp; Storage</span><span class="progress__count">0/11</span></li><li data-mod="communication"><span class="check"><svg class="i " width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></span><span class="progress__label">Communication</span><span class="progress__count">0/4</span></li><li data-mod="reliability"><span class="check"><svg class="i " width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></span><span class="progress__label">Reliability</span><span class="progress__count">0/4</span></li><li data-mod="architecture"><span class="check"><svg class="i " width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></span><span class="progress__label">Architecture</span><span class="progress__count">0/4</span></li><li data-mod="security"><span class="check"><svg class="i " width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></span><span class="progress__label">Security</span><span class="progress__count">0/3</span></li><li data-mod="shipping"><span class="check"><svg class="i " width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></span><span class="progress__label">Shipping</span><span class="progress__count">0/2</span></li><li data-mod="design"><span class="check"><svg class="i " width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></span><span class="progress__label">Whole Systems</span><span class="progress__count">0/4</span></li>
+      </ul>
+    </div></div></section>
+        <div class="drawer-foot">
+          <button class="lang__btn" id="lang-btn-2" type="button" aria-haspopup="menu" aria-label="Language: English"><svg class="i " width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path><path d="M2 12h20"></path></svg><span class="lang__code">English</span></button>
+          <a class="credit" href="https://x.com/DilumSanjaya" target="_blank" rel="noopener" data-t-title="Dilum Sanjaya on X" title="Dilum Sanjaya on X">
+        <span class="credit__x" aria-hidden="true"><svg width="13" height="13" viewBox="0 0 24 24"><path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"></path></svg></span>
+        <span class="credit__text"><small data-t="designed by">designed by</small><b><span>@DilumSanjaya</span></b></span>
+      </a>
+        </div>
+      </aside>
+      <div class="drawer-backdrop" id="drawer-backdrop"></div>
+
+      <main class="sheet">
+        <div class="lesson-head is-fresh" id="head">
+    <div class="crumb">01. Foundations <span>/</span> Lesson 1 of 3</div>
+    <div class="lesson-head__row">
+      <h1 class="title">How a Request Travels</h1>
+      <div class="tags">
+        <span class="tag tag--sand"><svg class="i " width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 6v6l4 2"></path></svg>10 min</span>
+        <span class="tag tag--mint"><svg class="i " width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 20h.01"></path><path d="M7 20v-4"></path><path d="M12 20v-8"></path><path d="M17 20V8"></path><path d="M22 4v16"></path></svg>Beginner</span>
+        <span class="tag tag--violet"><svg class="i " width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5h10"></path><path d="M11 12h10"></path><path d="M11 19h10"></path><path d="M4 4h1v5"></path><path d="M4 9h2"></path><path d="M6.5 20H3.4c0-1 2.6-1.925 2.6-3.5a1.5 1.5 0 0 0-2.6-1.02"></path></svg>10 steps</span>
+      </div>
+    </div>
+    <p class="subtitle" title="Follow one page load hop by hop — and find out where the time really goes.">Follow one page load hop by hop — and find out where the time really goes.</p></div>
+        <section class="card stage">
+          <div class="stage__hud is-fresh" id="hud"><div class="chip" data-k="dns" data-level="none">
+        <span class="chip__label"><svg class="i " width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path><path d="M2 12h20"></path></svg>DNS lookup</span>
+        <span class="chip__value">—</span>
+      </div><div class="chip" data-k="connect" data-level="none">
+        <span class="chip__label"><svg class="i " width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="16" y="16" width="6" height="6" rx="1"></rect><rect x="2" y="16" width="6" height="6" rx="1"></rect><rect x="9" y="2" width="6" height="6" rx="1"></rect><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"></path><path d="M12 12V8"></path></svg>Connect</span>
+        <span class="chip__value">—</span>
+      </div><div class="chip" data-k="request" data-level="none">
+        <span class="chip__label"><svg class="i " width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="8" x="2" y="2" rx="2" ry="2"></rect><rect width="20" height="8" x="2" y="14" rx="2" ry="2"></rect><line x1="6" x2="6.01" y1="6" y2="6"></line><line x1="6" x2="6.01" y1="18" y2="18"></line></svg>Request + server</span>
+        <span class="chip__value">—</span>
+      </div><div class="chip" data-k="download" data-level="none">
+        <span class="chip__label"><svg class="i " width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"></path></svg>Download</span>
+        <span class="chip__value">—</span>
+      </div><div class="chip" data-k="total" data-level="none">
+        <span class="chip__label"><svg class="i " width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="10" x2="14" y1="2" y2="2"></line><line x1="12" x2="15" y1="14" y2="11"></line><circle cx="12" cy="14" r="8"></circle></svg>Total</span>
+        <span class="chip__value">—</span>
+      </div></div>
+          <div class="stage__tools">
+            <button class="tool tool--fit" id="fit" data-t-title="Back to the whole diagram (0)" title="Back to the whole diagram (0)" hidden=""><svg class="i " width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" x2="16.65" y1="21" y2="16.65"></line><line x1="8" x2="14" y1="11" y2="11"></line></svg><span data-t="Fit">Fit</span></button>
+            <button class="tool" id="replay" data-t-title="Replay this step (R)" title="Replay this step (R)"><svg class="i " width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg><span data-t="Replay">Replay</span></button>
+            <button class="tool" id="pause" title="Pause traffic (Space)"><svg class="i " width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="14" y="3" width="5" height="18" rx="1"></rect><rect x="5" y="3" width="5" height="18" rx="1"></rect></svg><span>Pause</span></button>
+            <button class="tool tool--expand" id="expand" title="Full screen" aria-label="Show the diagram full screen"><svg class="i " width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"></path><path d="m21 3-7 7"></path><path d="m3 21 7-7"></path><path d="M9 21H3v-6"></path></svg></button>
+          </div>
+          <div class="stage__canvas" id="canvas"><svg class="stage-svg" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet" role="img" viewBox="-552.79 -93.67 741.88 311.25">
+      <defs class="defs-theme">
+    
+      <lineargradient id="g-orange-top" x1="0" y1="0" x2="0.35" y2="1">
+        <stop offset="0" stop-color="#fee6cc"></stop><stop offset="1" stop-color="#fcd4ad"></stop>
+      </lineargradient>
+      <lineargradient id="g-orange-side" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#f9c697"></stop><stop offset="1" stop-color="#f3b47f"></stop>
+      </lineargradient>
+      <lineargradient id="g-green-top" x1="0" y1="0" x2="0.35" y2="1">
+        <stop offset="0" stop-color="#e2f2d7"></stop><stop offset="1" stop-color="#d1e9c2"></stop>
+      </lineargradient>
+      <lineargradient id="g-green-side" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#c3e1b2"></stop><stop offset="1" stop-color="#b3d79f"></stop>
+      </lineargradient>
+      <lineargradient id="g-blue-top" x1="0" y1="0" x2="0.35" y2="1">
+        <stop offset="0" stop-color="#dfebf9"></stop><stop offset="1" stop-color="#cde0f5"></stop>
+      </lineargradient>
+      <lineargradient id="g-blue-side" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#bcd3ef"></stop><stop offset="1" stop-color="#a9c5e8"></stop>
+      </lineargradient>
+      <lineargradient id="g-yellow-top" x1="0" y1="0" x2="0.35" y2="1">
+        <stop offset="0" stop-color="#fff3d6"></stop><stop offset="1" stop-color="#fee7b8"></stop>
+      </lineargradient>
+      <lineargradient id="g-yellow-side" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#fcdb9c"></stop><stop offset="1" stop-color="#f6cd82"></stop>
+      </lineargradient>
+      <lineargradient id="g-purple-top" x1="0" y1="0" x2="0.35" y2="1">
+        <stop offset="0" stop-color="#f2eaf9"></stop><stop offset="1" stop-color="#e6dbf4"></stop>
+      </lineargradient>
+      <lineargradient id="g-purple-side" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#d9cbef"></stop><stop offset="1" stop-color="#cbbae6"></stop>
+      </lineargradient>
+      <lineargradient id="g-slab-top" x1="0" y1="0" x2="0.35" y2="1">
+        <stop offset="0" stop-color="#f7f0e7"></stop><stop offset="1" stop-color="#f0e7dc"></stop>
+      </lineargradient>
+      <lineargradient id="g-slab-side" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#ece2d5"></stop><stop offset="1" stop-color="#e3d7c8"></stop>
+      </lineargradient>
+      <lineargradient id="g-store-top" x1="0" y1="0" x2="0.35" y2="1">
+        <stop offset="0" stop-color="#f6f1fa"></stop><stop offset="1" stop-color="#ece4f4"></stop>
+      </lineargradient>
+      <lineargradient id="g-store-side" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#e2d8ee"></stop><stop offset="1" stop-color="#d6c9e6"></stop>
+      </lineargradient>
+    <lineargradient id="screen" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#E3D6F3"></stop><stop offset="1" stop-color="#C9B5E6"></stop>
+    </lineargradient>
+    <lineargradient id="screen-glare" x1="0" y1="0" x2="1" y2="0.6">
+      <stop offset="0" stop-color="#fff" stop-opacity=".35"></stop><stop offset=".45" stop-color="#fff" stop-opacity="0"></stop>
+    </lineargradient>
+    <lineargradient id="cyl-sheen" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#fff" stop-opacity="0"></stop>
+      <stop offset=".3" stop-color="#fff" stop-opacity=".35"></stop>
+      <stop offset=".55" stop-color="#fff" stop-opacity=".05"></stop>
+      <stop offset="1" stop-color="#4B2F6B" stop-opacity=".08"></stop>
+    </lineargradient>
+    <filter id="blur-sm" x="-20%" y="-20%" width="140%" height="140%"><fegaussianblur stdDeviation="2.2"></fegaussianblur></filter>
+    <filter id="blur-md" x="-30%" y="-30%" width="160%" height="160%"><fegaussianblur stdDeviation="4"></fegaussianblur></filter>
+    <filter id="blur-lg" x="-30%" y="-30%" width="160%" height="160%"><fegaussianblur stdDeviation="6.5"></fegaussianblur></filter>
+    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%"><fegaussianblur stdDeviation="9"></fegaussianblur></filter>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto-start-reverse" markerUnits="strokeWidth">
+      <path d="M1,1.2 L9,5 L1,8.8 Z" fill="#211e1b" stroke="#211e1b" stroke-width="1" stroke-linejoin="round"></path>
+    </marker>
+    <marker id="arrow-muted" viewBox="0 0 10 10" refX="8.6" refY="5" markerWidth="5.2" markerHeight="5.2" orient="auto-start-reverse" markerUnits="strokeWidth">
+      <path d="M1,1.2 L9,5 L1,8.8 Z" fill="#a59c90" stroke="#a59c90" stroke-width="1" stroke-linejoin="round"></path>
+    </marker>
+    <pattern id="iso-grid" patternUnits="userSpaceOnUse" x="0" y="-7" width="28" height="14">
+      <path d="M0 7 L14 0 L28 7 L14 14 Z" fill="none" stroke="#a8916f" stroke-opacity="0.3" stroke-width=".8"></path>
+    </pattern></defs>
+      <defs>
+        <radialgradient id="grid-fade" gradientUnits="userSpaceOnUse" cx="-181.85" cy="61.95" r="415.45" gradientTransform="translate(-181.85 61.95) scale(1 0.6) translate(181.85 -61.95)">
+          <stop offset="0" stop-color="#fff"></stop>
+          <stop offset=".42" stop-color="#fff" stop-opacity=".92"></stop>
+          <stop offset=".78" stop-color="#fff" stop-opacity=".35"></stop>
+          <stop offset="1" stop-color="#fff" stop-opacity="0"></stop>
+        </radialgradient>
+        <mask id="grid-mask" maskUnits="userSpaceOnUse" x="-5000" y="-5000" width="10000" height="10000">
+          <rect x="-5000" y="-5000" width="10000" height="10000" fill="url(#grid-fade)"></rect>
+        </mask>
+      </defs>
+      <rect class="stage-grid" x="-5000" y="-5000" width="10000" height="10000" fill="url(#iso-grid)" mask="url(#grid-mask)"></rect>
+      <g class="layer-floor"></g>
+      <g class="layer-links"></g>
+      <g class="layer-packets"></g>
+      <g class="layer-ents"><g data-id="dev" class="ent ent--device">
+    <g opacity="1">
+      <path d="M-176.94,30.47 Q-168,26 -159.06,30.47 L-90.71,64.65 Q-84,68 -84,75.5 L-84,76.5 Q-84,84 -90.71,87.35 L-157.27,120.63 Q-168,126 -178.73,120.63 L-245.29,87.35 Q-252,84 -252,76.5 L-252,75.5 Q-252,68 -245.29,64.65 Z" transform="translate(0 5.4)" fill="#6b5236" opacity="0.2" filter="url(#blur-lg)"></path>
+      <g transform="translate(0 0)">
+        <!--s-->
+    <path d="M-176.94,30.47 Q-168,26 -159.06,30.47 L-90.71,64.65 Q-84,68 -84,75.5 L-84,76.5 Q-84,84 -90.71,87.35 L-157.27,120.63 Q-168,126 -178.73,120.63 L-245.29,87.35 Q-252,84 -252,76.5 L-252,75.5 Q-252,68 -245.29,64.65 Z" fill="url(#g-slab-side)"></path>
+    <path d="M-168,116 Q-168,110 -162.63,107.32 L-90.71,71.35 Q-84,68 -84,75.5 L-84,76.5 Q-84,84 -90.71,87.35 L-157.27,120.63 Q-168,126 -168,118 Z" fill="#3a2a14" opacity="0.05"></path>
+    <path d="M-176.94,30.47 Q-168,26 -159.06,30.47 L-90.71,64.65 Q-84,68 -90.71,71.35 L-162.63,107.32 Q-168,110 -173.37,107.32 L-245.29,71.35 Q-252,68 -245.29,64.65 Z" fill="url(#g-slab-top)"></path>
+    <path d="M-177.36,37.01 Q-168,33.5 -158.64,37.01 L-91.02,62.37 Q-84,65 -91.02,67.63 L-162.38,94.39 Q-168,96.5 -173.62,94.39 L-244.98,67.63 Q-252,65 -244.98,62.37 Z" fill="#fff" opacity="0.22" filter="url(#blur-sm)"></path>
+    <path d="M-246.97,70.52 L-175.16,106.42 Q-168,110 -160.84,106.42 L-89.03,70.52" transform="translate(0 1.4)" fill="none" stroke="#fff" stroke-opacity="0.75" stroke-width="1.6" stroke-linecap="round"></path>
+    <path d="M-246.97,70.52 L-175.16,106.42 Q-168,110 -160.84,106.42 L-89.03,70.52" transform="translate(0 3.4)" fill="none" stroke="#5a4123" stroke-opacity=".07" stroke-width="2.4" stroke-linecap="round"></path>
+    <path d="M-176.94,30.47 Q-168,26 -159.06,30.47 L-90.71,64.65 Q-84,68 -84,75.5 L-84,76.5 Q-84,84 -90.71,87.35 L-157.27,120.63 Q-168,126 -178.73,120.63 L-245.29,87.35 Q-252,84 -252,76.5 L-252,75.5 Q-252,68 -245.29,64.65 Z" fill="none" stroke="#3b3631" stroke-width="1.5" stroke-linejoin="round"></path><!--/s-->
+        <path d="M-232.63,69.28 Q-238,66.6 -232.63,63.92 L-176.17,35.68 Q-170.8,33 -165.43,35.68 L-125.07,55.87 Q-119.7,58.55 -125.07,61.23 L-181.53,89.47 Q-186.9,92.15 -192.27,89.47 Z" fill="#6b5236" opacity=".14" filter="url(#blur-sm)"></path>
+        <!--s-->
+    <path d="M-224.7,67.55 Q-224.7,66.05 -222.46,67.17 L-189.14,83.83 Q-186.9,84.95 -186.9,86.45 L-186.9,86.45 Q-186.9,87.95 -189.14,86.83 L-222.46,70.17 Q-224.7,69.05 -224.7,67.55 Z" fill="#ddd6ce"></path>
+    <path d="M-186.9,86.45 Q-186.9,84.95 -184.66,83.83 L-130.34,56.67 Q-128.1,55.55 -128.1,57.05 L-128.1,57.05 Q-128.1,58.55 -130.34,59.67 L-184.66,86.83 Q-186.9,87.95 -186.9,86.45 Z" fill="#cfc8c0"></path>
+    <path d="M-222.46,67.17 Q-224.7,66.05 -222.46,64.93 L-168.14,37.77 Q-165.9,36.65 -163.66,37.77 L-130.34,54.43 Q-128.1,55.55 -130.34,56.67 L-184.66,83.83 Q-186.9,84.95 -189.14,83.83 Z" fill="#efeae4"></path>
+    <path d="M-224.7,67.55 Q-224.7,66.05 -222.46,64.93 L-168.14,37.77 Q-165.9,36.65 -163.66,37.77 L-130.34,54.43 Q-128.1,55.55 -128.1,57.05 L-128.1,57.05 Q-128.1,58.55 -130.34,59.67 L-184.66,86.83 Q-186.9,87.95 -189.14,86.83 L-222.46,70.17 Q-224.7,69.05 -224.7,67.55 Z" fill="none" stroke="#211e1b" stroke-width="1.4" stroke-linejoin="round"></path>
+        <g transform="matrix(1 -0.5 1 0.5 -222.6 67.1)" fill="#fbf8f4" stroke="#b9b1a7" stroke-width=".55">
+          <rect x="3" y="2.5" width="3.8" height="3.3" rx=".7"></rect><rect x="7.7" y="2.5" width="3.8" height="3.3" rx=".7"></rect><rect x="12.4" y="2.5" width="3.8" height="3.3" rx=".7"></rect><rect x="17.1" y="2.5" width="3.8" height="3.3" rx=".7"></rect><rect x="21.8" y="2.5" width="3.8" height="3.3" rx=".7"></rect><rect x="26.5" y="2.5" width="3.8" height="3.3" rx=".7"></rect><rect x="31.2" y="2.5" width="3.8" height="3.3" rx=".7"></rect><rect x="35.9" y="2.5" width="3.8" height="3.3" rx=".7"></rect><rect x="40.6" y="2.5" width="3.8" height="3.3" rx=".7"></rect><rect x="45.3" y="2.5" width="3.8" height="3.3" rx=".7"></rect><rect x="50" y="2.5" width="3.8" height="3.3" rx=".7"></rect><rect x="3" y="6.8" width="3.8" height="3.3" rx=".7"></rect><rect x="7.7" y="6.8" width="3.8" height="3.3" rx=".7"></rect><rect x="12.4" y="6.8" width="3.8" height="3.3" rx=".7"></rect><rect x="17.1" y="6.8" width="3.8" height="3.3" rx=".7"></rect><rect x="21.8" y="6.8" width="3.8" height="3.3" rx=".7"></rect><rect x="26.5" y="6.8" width="3.8" height="3.3" rx=".7"></rect><rect x="31.2" y="6.8" width="3.8" height="3.3" rx=".7"></rect><rect x="35.9" y="6.8" width="3.8" height="3.3" rx=".7"></rect><rect x="40.6" y="6.8" width="3.8" height="3.3" rx=".7"></rect><rect x="45.3" y="6.8" width="3.8" height="3.3" rx=".7"></rect><rect x="50" y="6.8" width="3.8" height="3.3" rx=".7"></rect><rect x="3" y="11.1" width="3.8" height="3.3" rx=".7"></rect><rect x="7.7" y="11.1" width="3.8" height="3.3" rx=".7"></rect><rect x="12.4" y="11.1" width="3.8" height="3.3" rx=".7"></rect><rect x="17.1" y="11.1" width="3.8" height="3.3" rx=".7"></rect><rect x="21.8" y="11.1" width="3.8" height="3.3" rx=".7"></rect><rect x="26.5" y="11.1" width="3.8" height="3.3" rx=".7"></rect><rect x="31.2" y="11.1" width="3.8" height="3.3" rx=".7"></rect><rect x="35.9" y="11.1" width="3.8" height="3.3" rx=".7"></rect><rect x="40.6" y="11.1" width="3.8" height="3.3" rx=".7"></rect><rect x="45.3" y="11.1" width="3.8" height="3.3" rx=".7"></rect><rect x="50" y="11.1" width="3.8" height="3.3" rx=".7"></rect><rect x="3" y="15.4" width="3.8" height="3.3" rx=".7"></rect><rect x="7.7" y="15.4" width="3.8" height="3.3" rx=".7"></rect><rect x="12.4" y="15.4" width="3.8" height="3.3" rx=".7"></rect><rect x="17.1" y="15.4" width="3.8" height="3.3" rx=".7"></rect><rect x="21.8" y="15.4" width="3.8" height="3.3" rx=".7"></rect><rect x="26.5" y="15.4" width="3.8" height="3.3" rx=".7"></rect><rect x="31.2" y="15.4" width="3.8" height="3.3" rx=".7"></rect><rect x="35.9" y="15.4" width="3.8" height="3.3" rx=".7"></rect><rect x="40.6" y="15.4" width="3.8" height="3.3" rx=".7"></rect><rect x="45.3" y="15.4" width="3.8" height="3.3" rx=".7"></rect><rect x="50" y="15.4" width="3.8" height="3.3" rx=".7"></rect>
+          <rect x="19.4" y="21.5" width="20" height="9" rx="1.6"></rect>
+        </g>
+        
+    <path d="M-229.6,19.6 Q-229.6,16.6 -227.15,17.83 L-227.15,17.83 Q-224.7,19.05 -224.7,22.05 L-224.7,63.05 Q-224.7,66.05 -227.15,64.83 L-227.15,64.83 Q-229.6,63.6 -229.6,60.6 Z" fill="#6E6862"></path>
+    <path d="M-224.7,22.05 Q-224.7,19.05 -222.02,17.71 L-168.58,-9.01 Q-165.9,-10.35 -165.9,-7.35 L-165.9,33.65 Q-165.9,36.65 -168.58,37.99 L-222.02,64.71 Q-224.7,66.05 -224.7,63.05 Z" fill="#3D3935"></path>
+    <path d="M-227.15,17.83 Q-229.6,16.6 -226.92,15.26 L-173.48,-11.46 Q-170.8,-12.8 -168.35,-11.57 L-168.35,-11.57 Q-165.9,-10.35 -168.58,-9.01 L-222.02,17.71 Q-224.7,19.05 -227.15,17.83 Z" fill="#8B8580"></path>
+    <path d="M-229.6,19.6 Q-229.6,16.6 -226.92,15.26 L-173.48,-11.46 Q-170.8,-12.8 -168.35,-11.57 L-168.35,-11.57 Q-165.9,-10.35 -165.9,-7.35 L-165.9,33.65 Q-165.9,36.65 -168.58,37.99 L-222.02,64.71 Q-224.7,66.05 -227.15,64.83 L-227.15,64.83 Q-229.6,63.6 -229.6,60.6 Z" fill="none" stroke="#211e1b" stroke-width="1.5" stroke-linejoin="round"></path>
+        <g transform="matrix(1 -0.5 0 1 -224.7 19.05)">
+    <rect x="3.4" y="3.4" width="52" height="39" rx="1.5" fill="#FBF8F4"></rect>
+    <rect x="3.4" y="3.4" width="52" height="7" rx="1.5" fill="#E4D9CB"></rect>
+    <circle cx="6.6" cy="6.9" r="1" fill="#E5534B"></circle><circle cx="9.6" cy="6.9" r="1" fill="#EFB041"></circle><circle cx="12.6" cy="6.9" r="1" fill="#7FC278"></circle>
+    <rect x="16" y="5" width="36" height="3.8" rx="1.9" fill="#FBF8F4"></rect>
+    <rect x="7" y="14.5" width="44.8" height="12" rx="1.5" fill="url(#screen)"></rect>
+    <rect x="7" y="29.5" width="27.78" height="2.6" rx="1.3" fill="#D6CCBF"></rect>
+    <rect x="7" y="34" width="35.84" height="2.6" rx="1.3" fill="#D6CCBF"></rect>
+    <rect x="3.4" y="3.4" width="52" height="39" rx="1.5" fill="url(#screen-glare)"></rect></g><!--/s-->
+      </g>
+    </g></g></g>
+      <g class="layer-over"><g data-id="dev"><g opacity="1" transform="translate(0 0)"><g opacity="1">
+    <g class="pill">
+      <rect x="-193.95" y="139.5" width="51.9" height="21" rx="10.5" fill="#1c1a17"></rect>
+      <rect x="-193.95" y="137.5" width="51.9" height="21" rx="10.5" fill="#fbf6ef" stroke="#211e1b" stroke-width="1.3"></rect>
+      <g transform="translate(-184.95 142) scale(0.5)" fill="none" stroke="#211e1b" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></g>
+      <text x="-160.5" y="151.78" text-anchor="middle" font-size="10.5" font-weight="700" fill="#211e1b">you</text>
+    </g></g><g transform="translate(0 -20.1)" opacity="1">
+    <g class="pill">
+      <rect x="-279.7" y="-8.5" width="159" height="21" rx="10.5" fill="#1c1a17"></rect>
+      <rect x="-279.7" y="-10.5" width="159" height="21" rx="10.5" fill="#fbf6ef" stroke="#211e1b" stroke-width="1.3"></rect>
+      <g transform="translate(-270.7 -6) scale(0.5)" fill="none" stroke="#211e1b" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"></path><path d="M2 12h20"></path></g>
+      <text x="-192.7" y="3.78" text-anchor="middle" font-size="10.5" font-weight="700" fill="#211e1b">https://shop.example</text>
+    </g></g></g></g></g>
+      <g class="layer-hud" transform="translate(-552.79 -93.67) scale(0.62500)"></g></svg></div>
+          <div class="stage__legend is-fresh" id="legend"><span><i class="lg lg--req"></i>request</span><span><i class="lg lg--res"></i>response</span><span><i class="lg lg--ping"></i>handshake</span></div>
+        </section>
+        <section class="card timeline is-fresh" id="timeline">
+    <div class="timeline__head">
+      <span class="eyebrow">In this lesson</span>
+      <span class="timeline__count" id="tl-count">Step 1 of 10</span>
+    </div>
+    <div class="timeline__track" style="--n:10">
+      <div class="timeline__rail"><span id="tl-fill" style="width: 0%;"></span></div>
+      <ol class="timeline__steps">
+        <li class="is-current"><button data-step="0" title="Users say the shop feels slow">
+              <span class="timeline__dot chapter-dot--red">1</span>
+              <span class="timeline__label">Hit Enter</span>
+            </button></li><li><button data-step="1" title="Find the address (DNS)">
+              <span class="timeline__dot chapter-dot--blue">2</span>
+              <span class="timeline__label">Find address</span>
+            </button></li><li><button data-step="2" title="Open a connection">
+              <span class="timeline__dot chapter-dot--blue">3</span>
+              <span class="timeline__label">Connect</span>
+            </button></li><li><button data-step="3" title="Send the request">
+              <span class="timeline__dot chapter-dot--blue">4</span>
+              <span class="timeline__label">Request</span>
+            </button></li><li><button data-step="4" title="The server asks the database">
+              <span class="timeline__dot chapter-dot--blue">5</span>
+              <span class="timeline__label">Fetch data</span>
+            </button></li><li><button data-step="5" title="The response comes home">
+              <span class="timeline__dot chapter-dot--green">6</span>
+              <span class="timeline__label">Response</span>
+            </button></li><li><button data-step="6" title="One page, forty more requests">
+              <span class="timeline__dot chapter-dot--blue">7</span>
+              <span class="timeline__label">More files</span>
+            </button></li><li><button data-step="7" title="Case: one slow query">
+              <span class="timeline__dot chapter-dot--red">8</span>
+              <span class="timeline__label">Slow query</span>
+            </button></li><li><button data-step="8" title="Case: a user in Sydney">
+              <span class="timeline__dot chapter-dot--red">9</span>
+              <span class="timeline__label">Far away</span>
+            </button></li><li><button data-step="9" title="Where the time went">
+              <span class="timeline__dot chapter-dot--ink">10</span>
+              <span class="timeline__label">Recap</span>
+            </button></li>
+      </ol>
+    </div></section>
+      </main>
+
+      <aside class="rail">
+        <section class="card guide" id="guide">
+    <div class="guide__meta">
+      <span class="eyebrow">Step 1 / 10</span>
+      <div class="guide__meta-end"><span class="chapter chapter--red">Problem</span></div>
+    </div>
+    <div class="guide__content is-in" style="--slide: 0px;">
+      <h2 class="guide__title">Users say the shop feels slow</h2>
+      <div class="guide__body"><p>Before you can make something faster, you need to know where the time goes. So let’s follow a single page load.</p><p>You type <code>shop.example</code> and press Enter. About a sixth of a second later the page appears. A lot happens in between.</p></div>
+      
+      <div class="callout callout--insight">
+         <div class="callout__icon"><svg class="i " width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"></path><path d="M20 2v4"></path><path d="M22 4h-4"></path><circle cx="4" cy="20" r="2"></circle></svg></div>
+         <div><div class="callout__title">Key idea</div><p>Every web request is a conversation between machines. Each step costs time, and the costs add up.</p></div>
+       </div>
+      
+    </div>
+    <div class="guide__nav">
+      <button class="btn-ghost" id="back" disabled=""><svg class="i " width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"></path><path d="M19 12H5"></path></svg>Back</button>
+      <button class="btn-pop btn-next" id="next" title=""><span class="btn-next__label">Next: Find address</span><svg class="i " width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg></button>
+    </div>
+    <div class="guide__hint"><svg class="i " width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 8h.01"></path><path d="M12 12h.01"></path><path d="M14 8h.01"></path><path d="M16 12h.01"></path><path d="M18 8h.01"></path><path d="M6 8h.01"></path><path d="M7 16h10"></path><path d="M8 12h.01"></path><rect width="20" height="16" x="2" y="4" rx="2"></rect></svg><span><kbd>←</kbd> <kbd>→</kbd> step · <kbd>R</kbd> replay · <kbd>Space</kbd> pause</span></div></section>
+        <section class="card goals is-fresh" id="goals">
+    <div class="eyebrow">You’ll learn</div>
+    <ul><li><span class="check"><svg class="i " width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></span>What DNS does and why it is cached</li><li><span class="check"><svg class="i " width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></span>Why a connection costs round trips</li><li><span class="check"><svg class="i " width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></span>The path: browser → server → database → back</li><li><span class="check"><svg class="i " width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></span>Where page-load time actually goes</li><li><span class="check"><svg class="i " width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></span>Cases: a slow query and a distant user</li></ul></section>
+      </aside>
+
+      <main class="page" id="page"></main>
+    </div>
+
+  <div class="toast" role="status" aria-live="polite"></div><div class="sx" hidden="">
+    <div class="sx__backdrop"></div>
+    <div class="sx__dialog" role="dialog" aria-modal="true" aria-label="Search the course">
+      <div class="sx__bar">
+        <svg class="i sx__glass" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 21-4.34-4.34"></path><circle cx="11" cy="11" r="8"></circle></svg>
+        <input class="sx__input" type="text" role="combobox" aria-expanded="true" aria-controls="sx-list" aria-autocomplete="list" placeholder="Search lessons, concepts, systems…" spellcheck="false" autocomplete="off">
+        <button class="sx__clear" type="button" aria-label="Clear search" hidden="">Clear</button>
+        <button class="sx__esc" type="button" aria-label="Close search">esc</button>
+      </div>
+      <div class="sx__list" id="sx-list" role="listbox" aria-label="Results"></div>
+      <div class="sx__foot">
+        <span><kbd>↑</kbd><kbd>↓</kbd> move</span>
+        <span><kbd>↵</kbd> open</span>
+        <span><kbd>esc</kbd> close</span>
+        <span class="sx__count"></span>
+      </div>
+    </div></div></div></div>
+    <noscript>
+      <div style="max-width: 560px; margin: 15vh auto; padding: 0 24px; font: 15px/1.5 ui-monospace, Menlo, monospace; color: #1d1b18">
+        <h1 style="font-size: 24px">System Design</h1>
+        <p>An interactive system design course: each idea is an animated diagram you step through. It needs JavaScript to run — please turn it on and reload.</p>
+      </div>
+    </noscript>
+  
+
+</body></html>

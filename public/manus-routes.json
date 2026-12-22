@@ -1,0 +1,7 @@
+{
+  "routes": [
+    { "path": "/", "title": "Krishore Kumar Vasudevan — Data & AI Engineer" },
+    { "path": "/html/cloud-cluster-setup-guide.html", "title": "Cloud Cluster Setup Guide" },
+    { "path": "/html/ScrewFast.html", "title": "ScrewFast - Vercel" }
+  ]
+}

@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Cloud Cluster Setup Guide for creating sandboxes, configuring SSH shortcuts, and setting up a keepalive service.">
+  <title>Cloud Cluster Setup Guide</title>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --surface: #ffffff;
+      --surface-soft: #eef4ff;
+      --ink: #172033;
+      --muted: #647089;
+      --line: #dbe3ef;
+      --accent: #275df5;
+      --accent-dark: #1642c6;
+      --code: #111827;
+      --code-ink: #e5edf9;
+      --warning-bg: #fff7e6;
+      --warning-line: #efb84b;
+      --shadow: 0 16px 45px rgba(24, 42, 76, .09);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: var(--bg);
+      font: 16px/1.65 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    a { color: var(--accent-dark); }
+    a:focus-visible, button:focus-visible { outline: 3px solid #8eb0ff; outline-offset: 3px; }
+
+    .shell { width: min(1100px, calc(100% - 32px)); margin: 0 auto; }
+    .hero { padding: 64px 0 42px; }
+    .eyebrow {
+      margin: 0 0 12px;
+      color: var(--accent-dark);
+      font-size: .78rem;
+      font-weight: 800;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    h1, h2, h3 { line-height: 1.2; letter-spacing: -.02em; }
+    h1 { max-width: 760px; margin: 0; font-size: clamp(2.3rem, 7vw, 4.7rem); }
+    .lede { max-width: 720px; margin: 20px 0 0; color: var(--muted); font-size: clamp(1.05rem, 2vw, 1.25rem); }
+
+    .layout { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 32px; align-items: start; padding-bottom: 72px; }
+    .toc { position: sticky; top: 20px; padding: 20px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); }
+    .toc h2 { margin: 0 0 12px; font-size: .95rem; }
+    .toc ol { margin: 0; padding-left: 20px; color: var(--muted); }
+    .toc li { margin: 7px 0; }
+    .toc a { text-decoration: none; }
+    .toc a:hover { text-decoration: underline; }
+
+    main { min-width: 0; }
+    .intro, .step, .source-note { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); }
+    .intro { padding: 24px 28px; margin-bottom: 20px; }
+    .intro p { margin: 0; }
+    .step { position: relative; margin: 20px 0; padding: 28px; }
+    .step::before { content: ""; position: absolute; top: 28px; left: -1px; width: 4px; height: 52px; background: var(--accent); border-radius: 0 4px 4px 0; }
+    .step h2 { margin: 0 0 14px; font-size: clamp(1.45rem, 3vw, 2rem); }
+    .step h2 span { color: var(--accent); }
+    .step p { margin: 10px 0; }
+    .facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 20px 0; }
+    .fact { padding: 15px; background: var(--surface-soft); border-radius: 12px; }
+    .fact strong { display: block; font-size: 1.2rem; }
+    .fact small { color: var(--muted); }
+
+    .code-wrap { position: relative; margin: 18px 0; }
+    pre { overflow-x: auto; margin: 0; padding: 20px; color: var(--code-ink); background: var(--code); border-radius: 13px; font: .9rem/1.65 "SFMono-Regular", Consolas, "Liberation Mono", monospace; tab-size: 2; }
+    code { font-family: inherit; }
+    .copy {
+      position: absolute; top: 10px; right: 10px; border: 1px solid #45516b; border-radius: 8px; padding: 6px 10px; color: #e5edf9; background: #202a3c; cursor: pointer; font: inherit; font-size: .78rem;
+    }
+    .copy:hover { background: #2d3b55; }
+    .label { display: inline-block; margin-bottom: 8px; color: var(--muted); font-size: .78rem; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }
+    .tip { margin: 18px 0 0; padding: 14px 16px; border-left: 4px solid var(--warning-line); background: var(--warning-bg); border-radius: 8px; }
+    .tip strong { display: block; margin-bottom: 3px; }
+    .source-note { margin-top: 24px; padding: 20px 24px; color: var(--muted); font-size: .92rem; }
+    footer { padding: 0 0 40px; color: var(--muted); font-size: .9rem; }
+
+    @media (max-width: 780px) {
+      .hero { padding-top: 38px; }
+      .layout { display: block; }
+      .toc { position: static; margin-bottom: 20px; }
+      .facts { grid-template-columns: 1fr; }
+      .step, .intro { padding: 22px; }
+      .step::before { top: 22px; }
+    }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="shell">
+      <p class="eyebrow">Infrastructure guide</p>
+      <h1>Cloud Cluster Setup Guide</h1>
+      <p class="lede">Create ten Linux sandboxes, connect to them through SSH shortcuts, and prepare box1 to act as the cluster controller.</p>
+    </div>
+  </header>
+
+  <div class="shell layout">
+    <nav class="toc" aria-label="Guide contents">
+      <h2>On this page</h2>
+      <ol>
+        <li><a href="#sandboxes">Create sandboxes</a></li>
+        <li><a href="#ssh">Configure SSH shortcuts</a></li>
+        <li><a href="#controller">Promote box1</a></li>
+        <li><a href="#keepalive">Keep servers awake</a></li>
+      </ol>
+    </nav>
+
+    <main>
+      <section class="intro" aria-label="Guide summary">
+        <p>The setup uses nodes named <code>box1</code> through <code>box10</code>. Each node uses the standard Linux template and is sized at 4 vCPUs, 8 GB RAM, and 20 GB SSD storage.</p>
+      </section>
+
+      <section class="step" id="sandboxes">
+        <h2><span>01</span> Create sandboxes</h2>
+        <p>Sign into InstaBox. Create nodes named <code>box1</code> through <code>box10</code> using the standard Linux template.</p>
+        <div class="facts" aria-label="Sandbox specifications">
+          <div class="fact"><strong>4</strong><small>vCPUs per sandbox</small></div>
+          <div class="fact"><strong>8 GB</strong><small>RAM per sandbox</small></div>
+          <div class="fact"><strong>20 GB</strong><small>SSD storage per sandbox</small></div>
+        </div>
+      </section>
+
+      <section class="step" id="ssh">
+        <h2><span>02</span> Configure the SSH shortcut</h2>
+        <p>Create an SSH config file on your machine.</p>
+        <div class="code-wrap">
+          <span class="label">Shell</span>
+          <button class="copy" type="button" data-copy="ssh-config-file">Copy</button>
+          <pre id="ssh-config-file"><code>nano ~/.ssh/config</code></pre>
+        </div>
+        <p>Add a host entry for each box. Replace <code>&lt;YOUR_BOX1_TOKEN&gt;</code> with the token for box1, then repeat the pattern for box2 through box10.</p>
+        <div class="code-wrap">
+          <span class="label">SSH config</span>
+          <button class="copy" type="button" data-copy="ssh-config">Copy</button>
+          <pre id="ssh-config"><code>Host box1
+  HostName ssh.instabox.sh
+  Port 2222
+  User &lt;YOUR_BOX1_TOKEN&gt;
+  StrictHostKeyChecking no
+  UserKnownHostsFile /dev/null
+  ServerAliveInterval 30
+  ServerAliveCountMax 3</code></pre>
+        </div>
+        <p>Test the shortcut with:</p>
+        <div class="code-wrap">
+          <span class="label">Shell</span>
+          <button class="copy" type="button" data-copy="ssh-test">Copy</button>
+          <pre id="ssh-test"><code>ssh box1</code></pre>
+        </div>
+        <div class="tip"><strong>Repeat for every node</strong>Use the same host settings for box2 through box10, changing the host name and token for each node.</div>
+      </section>
+
+      <section class="step" id="controller">
+        <h2><span>03</span> Promote box1 to cluster controller</h2>
+        <p>Copy your SSH config to box1 so it can communicate with all nodes.</p>
+        <div class="code-wrap">
+          <span class="label">Shell</span>
+          <button class="copy" type="button" data-copy="controller-command">Copy</button>
+          <pre id="controller-command"><code>ssh box1 "mkdir -p ~/.ssh &amp;&amp; cat &gt;&gt; ~/.ssh/config" &lt; ~/.ssh/config</code></pre>
+        </div>
+      </section>
+
+      <section class="step" id="keepalive">
+        <h2><span>04</span> Keep all 10 servers awake 24/7</h2>
+        <p>Create a systemd user service on box1. Start by creating the service file.</p>
+        <div class="code-wrap">
+          <span class="label">Shell</span>
+          <button class="copy" type="button" data-copy="service-file">Copy</button>
+          <pre id="service-file"><code>nano ~/.config/systemd/user/cloud-cluster-keepalive.service</code></pre>
+        </div>
+        <p>Paste the following service definition:</p>
+        <div class="code-wrap">
+          <span class="label">systemd service</span>
+          <button class="copy" type="button" data-copy="service-definition">Copy</button>
+          <pre id="service-definition"><code>[Unit]
+Description=In-Cloud Cluster Keepalive Pulse
+After=network.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash -c 'for h in box1 box2 box3 box4 box5 box6 box7 box8 box9 box10; do ssh -o ConnectTimeout=5 -o BatchMode=yes $h "date &gt;&gt; /data/home/.keepalive 2&gt;/dev/null; uptime" &gt;/dev/null 2&gt;&amp;1 &amp; done; wait'</code></pre>
+        </div>
+        <div class="tip"><strong>Source boundary</strong>The supplied guide ends after this service definition. Timer activation and service enablement commands were not included in the source.</div>
+      </section>
+
+      <aside class="source-note">Prepared from the supplied “Cloud Cluster Setup Guide” text. Formatting was changed for web readability; commands and technical values were preserved.</aside>
+    </main>
+  </div>
+
+  <footer class="shell">Cloud Cluster Setup Guide</footer>
+
+  <script>
+    document.querySelectorAll('[data-copy]').forEach(function (button) {
+      button.addEventListener('click', async function () {
+        const source = document.getElementById(button.dataset.copy);
+        if (!source) return;
+        const text = source.innerText;
+        try {
+          await navigator.clipboard.writeText(text);
+          const original = button.textContent;
+          button.textContent = 'Copied';
+          setTimeout(() => { button.textContent = original; }, 1400);
+        } catch (error) {
+          button.textContent = 'Copy failed';
+          setTimeout(() => { button.textContent = 'Copy'; }, 1400);
+        }
+      });
+    });
+  </script>
+</body>
+</html>
