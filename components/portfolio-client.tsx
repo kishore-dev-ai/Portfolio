@@ -320,7 +320,7 @@ export default function PortfolioClient() {
           <div className="hero-ring hero-ring-one"/><div className="hero-ring hero-ring-two"/><div className="hero-spark hero-spark-one"/><div className="hero-spark hero-spark-two"/>
           <div className="profile-panel glass">
             <div className="profile-panel-top"><span className="tiny-label"><i/> SYSTEMS PROFILE</span><span className="profile-index">KV — 001</span></div>
-            <div className="profile-art"><Image src={asset("/images/hero-orbit-optimized.webp")} alt="Abstract glass orbit with a luminous cyan core" fill priority fetchPriority="high" sizes="(max-width: 720px) 90vw, 520px"/><div className="profile-art-shade"/><div className="profile-monogram">K<span>V</span><i>.</i></div><div className="profile-chip"><span className="chip-signal"/> BUILDING IN PROGRESS</div></div>
+            <div className="profile-art"><Image src={asset("/images/Krishore_prof_BGRM-optimized.webp")} alt="Portrait of Krishore Kumar Vasudevan wearing a navy blazer and white shirt" fill priority fetchPriority="high" sizes="(max-width: 720px) 90vw, 520px"/><div className="profile-art-shade"/><div className="profile-chip"><span className="chip-signal"/> BUILDING IN PROGRESS</div></div>
             <div className="profile-panel-bottom"><div><span className="profile-caption">FOCUS</span><strong>Data platforms · AI systems</strong></div><div className="profile-arrow"><ArrowUpRight size={18}/></div></div>
           </div>
           <div className="orbit-tag orbit-tag-one"><Database size={13}/> DATA SYSTEMS</div><div className="orbit-tag orbit-tag-two"><Sparkles size={13}/> APPLIED AI</div>
